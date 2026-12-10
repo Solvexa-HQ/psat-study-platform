@@ -12,13 +12,16 @@ import { QUESTION_ANSWERS } from '../data/seedQuestions';
 import {
   CALC_TYPE_LABELS,
   MATERIAL_TYPE_LABELS,
+  SUBJECT_BADGE_STYLES,
+  SUBJECT_LABELS,
   type BookmarkItem,
   type MaterialType,
+  type PsatSubject,
   type Question,
   type QuestionSessionState,
 } from '../types/psat';
 
-type GroupByMode = 'year_exam' | 'year' | 'exam' | 'material';
+type GroupByMode = 'year_subject' | 'subject' | 'year' | 'material';
 
 const EXAM_ORDER: Record<string, number> = {
   '7급': 0,
@@ -26,10 +29,19 @@ const EXAM_ORDER: Record<string, number> = {
   민경채: 2,
 };
 
+const SUBJECT_ORDER: Record<PsatSubject, number> = {
+  VERBAL_LOGIC: 0,
+  DATA_INTERP: 1,
+  SITUATIONAL: 2,
+};
+
 const MATERIAL_ORDER: Record<MaterialType, number> = {
-  TABLE: 0,
-  REPORT_TABLE: 1,
-  GRAPH: 2,
+  PASSAGE: 0,
+  TABLE: 1,
+  REPORT_TABLE: 2,
+  GRAPH: 3,
+  LEGAL_RULE: 4,
+  PUZZLE_CASE: 5,
 };
 
 interface QuestionBankDrawerProps {
@@ -43,7 +55,7 @@ interface QuestionBankDrawerProps {
 }
 
 /**
- * 연도별(2026·2025·2024·2023) · 시험 종류별(7급·5급·민경채) · 자료 유형별 기출 문항 탐색 드로어
+ * 연도별(2026·2025·2024·2023) · 과목별(언어논리·자료해석·상황판단) · 시험 종류별 · 자료 유형별 기출 탐색기
  */
 export function QuestionBankDrawer({
   isOpen,
@@ -55,13 +67,12 @@ export function QuestionBankDrawer({
   onSelectQuestion,
 }: QuestionBankDrawerProps) {
   const [selectedYear, setSelectedYear] = useState<number | 'ALL'>('ALL');
+  const [selectedSubject, setSelectedSubject] = useState<PsatSubject | 'ALL'>(
+    'ALL',
+  );
   const [selectedExam, setSelectedExam] = useState<string>('ALL');
-  const [selectedMaterial, setSelectedMaterial] = useState<
-    MaterialType | 'ALL'
-  >('ALL');
-  const [groupBy, setGroupBy] = useState<GroupByMode>('year_exam');
+  const [groupBy, setGroupBy] = useState<GroupByMode>('year_subject');
 
-  // ESC 키로 닫기
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -96,13 +107,13 @@ export function QuestionBankDrawer({
     () =>
       questions.filter((q) => {
         if (selectedYear !== 'ALL' && q.examYear !== selectedYear) return false;
-        if (selectedExam !== 'ALL' && q.examType !== selectedExam) return false;
-        if (selectedMaterial !== 'ALL' && q.materialType !== selectedMaterial) {
+        if (selectedSubject !== 'ALL' && q.subject !== selectedSubject) {
           return false;
         }
+        if (selectedExam !== 'ALL' && q.examType !== selectedExam) return false;
         return true;
       }),
-    [questions, selectedYear, selectedExam, selectedMaterial],
+    [questions, selectedYear, selectedSubject, selectedExam],
   );
 
   const groupedSections = useMemo(() => {
@@ -116,18 +127,18 @@ export function QuestionBankDrawer({
       let title: string;
       let sortKey: string;
 
-      if (groupBy === 'year_exam') {
-        key = `${q.examYear}-${q.examType}`;
-        title = `${q.examYear}년 · ${q.examType} 공채`;
-        sortKey = `${9999 - q.examYear}-${EXAM_ORDER[q.examType] ?? 9}`;
+      if (groupBy === 'year_subject') {
+        key = `${q.examYear}-${q.examType}-${q.subject}`;
+        title = `${q.examYear}년 ${q.examType} · ${SUBJECT_LABELS[q.subject]}`;
+        sortKey = `${9999 - q.examYear}-${EXAM_ORDER[q.examType] ?? 9}-${SUBJECT_ORDER[q.subject] ?? 9}`;
+      } else if (groupBy === 'subject') {
+        key = q.subject;
+        title = `${SUBJECT_LABELS[q.subject]} 영역`;
+        sortKey = String(SUBJECT_ORDER[q.subject] ?? 9);
       } else if (groupBy === 'year') {
         key = String(q.examYear);
         title = `${q.examYear}년 기출`;
         sortKey = String(9999 - q.examYear);
-      } else if (groupBy === 'exam') {
-        key = q.examType;
-        title = `${q.examType} 자료해석`;
-        sortKey = String(EXAM_ORDER[q.examType] ?? 9);
       } else {
         key = q.materialType;
         title = MATERIAL_TYPE_LABELS[q.materialType];
@@ -151,35 +162,34 @@ export function QuestionBankDrawer({
 
   const hasActiveFilters =
     selectedYear !== 'ALL' ||
-    selectedExam !== 'ALL' ||
-    selectedMaterial !== 'ALL';
+    selectedSubject !== 'ALL' ||
+    selectedExam !== 'ALL';
 
   return (
     <div
       className="fixed inset-0 z-50 flex"
       role="dialog"
       aria-modal="true"
-      aria-label="기출 문항 연도별·종류별 탐색기"
+      aria-label="PSAT 전 과목 기출 문항 탐색기"
     >
-      {/* 배경 딤 오버레이 */}
       <div
         className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* 좌측 슬라이드 패널 */}
-      <aside className="safe-top safe-bottom relative z-10 flex h-full w-full max-w-[460px] flex-col bg-white shadow-2xl">
+      <aside className="safe-top safe-bottom relative z-10 flex h-full w-full max-w-[480px] flex-col bg-white shadow-2xl">
         {/* 헤더 */}
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
           <div className="flex items-center gap-2">
             <FolderOpen className="h-5 w-5 text-indigo-600" aria-hidden="true" />
             <div>
               <h2 className="text-sm font-extrabold text-slate-900">
-                기출 문항 탐색기 ({filteredQuestions.length}/{questions.length})
+                PSAT 기출 문항 탐색기 ({filteredQuestions.length}/
+                {questions.length})
               </h2>
               <p className="text-[11px] text-slate-500">
-                연도별 · 시험 종류별 · 자료 유형별로 묶어서 바로 선택하세요
+                연도별 · 과목별(언어논리·자료해석·상황판단) · 종류별 필터링
               </p>
             </div>
           </div>
@@ -196,12 +206,50 @@ export function QuestionBankDrawer({
 
         {/* 필터 및 묶어보기 컨트롤 */}
         <div className="space-y-2.5 border-b border-slate-200 bg-slate-50 px-4 py-3">
-          {/* 연도별 필터 */}
+          {/* 과목별 필터 (PSAT 3과목) */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
               <Filter className="h-3 w-3" aria-hidden="true" />
-              연도
+              과목
             </span>
+            <button
+              type="button"
+              onClick={() => setSelectedSubject('ALL')}
+              className={[
+                'rounded-full px-2.5 py-1 text-xs font-bold transition-colors',
+                selectedSubject === 'ALL'
+                  ? 'bg-slate-900 text-white'
+                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100',
+              ].join(' ')}
+            >
+              전 과목
+            </button>
+            {(
+              ['VERBAL_LOGIC', 'DATA_INTERP', 'SITUATIONAL'] as PsatSubject[]
+            ).map((subj) => (
+              <button
+                key={subj}
+                type="button"
+                onClick={() => setSelectedSubject(subj)}
+                className={[
+                  'rounded-full px-2.5 py-1 text-xs font-bold transition-colors',
+                  selectedSubject === subj
+                    ? subj === 'VERBAL_LOGIC'
+                      ? 'bg-violet-600 text-white'
+                      : subj === 'SITUATIONAL'
+                        ? 'bg-teal-600 text-white'
+                        : 'bg-indigo-600 text-white'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100',
+                ].join(' ')}
+              >
+                {SUBJECT_LABELS[subj]}
+              </button>
+            ))}
+          </div>
+
+          {/* 연도별 필터 */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold text-slate-500">연도</span>
             <button
               type="button"
               onClick={() => setSelectedYear('ALL')}
@@ -231,7 +279,7 @@ export function QuestionBankDrawer({
             ))}
           </div>
 
-          {/* 시험 종류별 + 자료 유형별 필터 */}
+          {/* 시험 종류별 필터 */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold text-slate-500">종류</span>
             <button
@@ -263,32 +311,6 @@ export function QuestionBankDrawer({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-bold text-slate-500">자료</span>
-            {(
-              [
-                ['ALL', '전체'],
-                ['TABLE', '통계표형'],
-                ['REPORT_TABLE', '보고서+표'],
-                ['GRAPH', '그래프형'],
-              ] as const
-            ).map(([code, label]) => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => setSelectedMaterial(code)}
-                className={[
-                  'rounded-full px-2.5 py-1 text-xs font-bold transition-colors',
-                  selectedMaterial === code
-                    ? 'bg-indigo-600 text-white'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100',
-                ].join(' ')}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
           {/* 묶어보기 기준 전환 */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-1">
@@ -298,10 +320,10 @@ export function QuestionBankDrawer({
               </span>
               {(
                 [
-                  ['year_exam', '연도·종류'],
+                  ['year_subject', '연도·과목'],
+                  ['subject', '과목별'],
                   ['year', '연도별'],
-                  ['exam', '종류별'],
-                  ['material', '자료별'],
+                  ['material', '유형별'],
                 ] as const
               ).map(([mode, label]) => (
                 <button
@@ -325,8 +347,8 @@ export function QuestionBankDrawer({
                 type="button"
                 onClick={() => {
                   setSelectedYear('ALL');
+                  setSelectedSubject('ALL');
                   setSelectedExam('ALL');
-                  setSelectedMaterial('ALL');
                 }}
                 className="text-[11px] font-bold text-indigo-600 hover:underline"
               >
@@ -406,7 +428,12 @@ export function QuestionBankDrawer({
                                 {q.examYear} {q.examType} #
                                 {String(q.questionNum).padStart(2, '0')}
                               </span>
-                              <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${SUBJECT_BADGE_STYLES[q.subject]}`}
+                              >
+                                {SUBJECT_LABELS[q.subject]}
+                              </span>
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
                                 {MATERIAL_TYPE_LABELS[q.materialType]}
                               </span>
                               {isBookmarked && (

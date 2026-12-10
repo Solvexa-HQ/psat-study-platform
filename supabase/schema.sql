@@ -21,12 +21,14 @@ CREATE TABLE IF NOT EXISTS calc_types (
 );
 
 -- 3. 기출 문항 본문 테이블 (정답·해설 미포함 — 클라이언트 사전 유출 방지)
+--    PSAT 3과목(VERBAL_LOGIC: 언어논리 / DATA_INTERP: 자료해석 / SITUATIONAL: 상황판단) 통합 지원
 CREATE TABLE IF NOT EXISTS questions (
   id BIGINT PRIMARY KEY,
   exam_year SMALLINT NOT NULL CHECK (exam_year BETWEEN 2010 AND 2100),
   exam_type TEXT NOT NULL CHECK (exam_type IN ('5급', '7급', '민경채')),
+  subject TEXT NOT NULL DEFAULT 'DATA_INTERP' CHECK (subject IN ('VERBAL_LOGIC', 'DATA_INTERP', 'SITUATIONAL')),
   question_num SMALLINT NOT NULL CHECK (question_num BETWEEN 1 AND 40),
-  material_type TEXT NOT NULL CHECK (material_type IN ('TABLE', 'GRAPH', 'REPORT_TABLE')),
+  material_type TEXT NOT NULL CHECK (material_type IN ('TABLE', 'GRAPH', 'REPORT_TABLE', 'PASSAGE', 'LEGAL_RULE', 'PUZZLE_CASE')),
   prompt TEXT NOT NULL,
   report_title TEXT,
   report_blocks JSONB,
@@ -34,8 +36,28 @@ CREATE TABLE IF NOT EXISTS questions (
   chart_data JSONB,
   choices JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (exam_year, exam_type, question_num)
+  UNIQUE (exam_year, exam_type, subject, question_num)
 );
+
+-- 기존 v0.4~v0.6 테이블을 무손실 마이그레이션하기 위한 Idempotent ALTER 블록
+ALTER TABLE questions
+  ADD COLUMN IF NOT EXISTS subject TEXT NOT NULL DEFAULT 'DATA_INTERP';
+
+ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_subject_check;
+ALTER TABLE questions
+  ADD CONSTRAINT questions_subject_check
+  CHECK (subject IN ('VERBAL_LOGIC', 'DATA_INTERP', 'SITUATIONAL'));
+
+ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_material_type_check;
+ALTER TABLE questions
+  ADD CONSTRAINT questions_material_type_check
+  CHECK (material_type IN ('TABLE', 'GRAPH', 'REPORT_TABLE', 'PASSAGE', 'LEGAL_RULE', 'PUZZLE_CASE'));
+
+ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_exam_year_exam_type_question_num_key;
+ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_exam_year_exam_type_subject_question_num_key;
+ALTER TABLE questions
+  ADD CONSTRAINT questions_exam_year_exam_type_subject_question_num_key
+  UNIQUE (exam_year, exam_type, subject, question_num);
 
 -- 4. 수직 분할된 정답·해설 테이블 (RLS로 익명 조회 완전 차단 — Spring Boot 백엔드 전용)
 CREATE TABLE IF NOT EXISTS question_answers (

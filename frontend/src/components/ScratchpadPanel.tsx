@@ -26,6 +26,7 @@ const CIRCLED_NUMS = ['①', '②', '③', '④', '⑤'] as const;
 
 interface ScratchpadPanelProps {
   mode: 'practice' | 'review';
+  hasNumericMaterial: boolean;
   elapsedSec: number;
   targetSec: number;
   selectedChoice: (1 | 2 | 3 | 4 | 5) | null;
@@ -67,6 +68,7 @@ function formatNumber(n: number, maxDigits = 2): string {
  */
 export function ScratchpadPanel({
   mode,
+  hasNumericMaterial,
   elapsedSec,
   targetSec,
   selectedChoice,
@@ -342,11 +344,12 @@ export function ScratchpadPanel({
         )}
       </section>
 
-      {/* 2. 복습 전용 어림산 검증기 */}
-      <section
-        aria-label="어림산 검증기"
-        className="rounded-xl border border-indigo-200 bg-white p-3.5 shadow-xs"
-      >
+      {/* 2. 복습 전용 어림산 검증기 (통계표·그래프가 포함된 문항에서 표시) */}
+      {hasNumericMaterial && (
+        <section
+          aria-label="어림산 검증기"
+          className="rounded-xl border border-indigo-200 bg-white p-3.5 shadow-xs"
+        >
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Calculator
@@ -472,7 +475,8 @@ export function ScratchpadPanel({
             좌측 자료에서 두 수치를 차례로 탭하면 정확한 증가율(%), 증감량, 배수, 비중을 계산해 어림산 오차를 바로 확인할 수 있습니다.
           </p>
         )}
-      </section>
+        </section>
+      )}
 
       {/* 3. 어림산 팁 및 상세 해설 */}
       {answer && (

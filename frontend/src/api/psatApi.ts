@@ -187,7 +187,13 @@ export async function fetchQuestionsWithFallback(): Promise<QuestionsLoadResult>
     }
     const data = (await res.json()) as Question[];
     if (Array.isArray(data) && data.length > 0) {
-      return { questions: data, source: 'server' };
+      return {
+        questions: data.map((q) => ({
+          ...q,
+          subject: q.subject ?? 'DATA_INTERP',
+        })),
+        source: 'server',
+      };
     }
     return { questions: SEED_QUESTIONS, source: 'local' };
   } catch {
@@ -346,6 +352,7 @@ export async function upsertBookmarkWithFallback(
     questionId: question.id,
     examYear: question.examYear,
     examType: question.examType,
+    subject: question.subject,
     questionNum: question.questionNum,
     materialType: question.materialType,
     prompt: question.prompt,

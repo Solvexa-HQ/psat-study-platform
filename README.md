@@ -62,7 +62,7 @@ flowchart TD
 
 ## 3. 레포지토리 구조 및 설계 문서 (`docs/`)
 
-현재 **Phase 4 Recharts 약점 진단 대시보드 · 에빙하우스 오답 복습 큐 구현 완료(`v0.5`)** 단계입니다.
+현재 **PSAT 3과목 통합(언어논리·자료해석·상황판단 28문항) + AWS CloudFront HTTPS 배포 완료(`v0.7`)** 단계입니다.
 
 ```text
 psat-study-platform/
@@ -72,7 +72,7 @@ psat-study-platform/
 │   └── src/
 │       ├── api/psatApi.ts           # Spring Boot API 클라이언트 + 6초 타임아웃/오프라인 폴백
 │       ├── types/psat.ts            # JSONB 통계표 · 그래프 · 정규화 필기 스트로크 · 행동 로그 타입
-│       ├── data/seedQuestions.ts    # 기출 16문항 시드(2026·2025 7급 중심) + 분리된 정답·해설
+│       ├── data/seedQuestions.ts    # PSAT 3과목 28문항 시드(2026 7급 언어·자료·상황 전 과목) + 분리된 정답·해설
 │       ├── utils/inkRenderer.ts     # perfect-freehand 베지어 렌더링 · 형광펜 multiply · 지우개 히트테스트
 │       ├── components/
 │       │   ├── QuestionBankDrawer.tsx # 연도별·시험 종류별·자료 유형별 필터 및 그룹화 탐색기
@@ -95,7 +95,7 @@ psat-study-platform/
 │       └── repository/PsatRepository.java # PostgreSQL JSONB 네이티브 쿼리 & 수직 분할 저장
 ├── supabase/                        # PostgreSQL (Supabase Project #2) 스키마 & 시드
 │   ├── schema.sql                   # 1NF~3NF 정규화 DDL · question_answers RLS 차단 · solve_canvases 분리
-│   └── seed_questions.sql           # 2026·2025 7급 포함 16문항 및 계산 유형 태그 Idempotent Upsert
+│   └── seed_questions.sql           # 2026 7급 전 과목(언어 5·자료 7·상황 5) 포함 28문항 Idempotent Upsert
 ├── deploy/                          # 공유 EC2 Nginx 가상 호스트 라우팅 예시
 │   └── nginx-psat.conf.example
 ├── .github/workflows/

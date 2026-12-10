@@ -34,7 +34,10 @@ public class PsatRepository {
     private static final Map<String, String> MATERIAL_LABELS = Map.of(
             "TABLE", "통계표형",
             "GRAPH", "그래프형",
-            "REPORT_TABLE", "보고서+표 결합형"
+            "REPORT_TABLE", "보고서+표 결합형",
+            "PASSAGE", "제시문·논증형",
+            "LEGAL_RULE", "법조문·규정형",
+            "PUZZLE_CASE", "조건·퀴즈형"
     );
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -54,6 +57,7 @@ public class PsatRepository {
                     q.id,
                     q.exam_year,
                     q.exam_type,
+                    q.subject,
                     q.question_num,
                     q.material_type,
                     q.prompt,
@@ -80,6 +84,7 @@ public class PsatRepository {
                     q.id,
                     q.exam_year,
                     q.exam_type,
+                    q.subject,
                     q.question_num,
                     q.material_type,
                     q.prompt,
@@ -328,6 +333,7 @@ public class PsatRepository {
                     b.question_id,
                     q.exam_year,
                     q.exam_type,
+                    q.subject,
                     q.question_num,
                     q.material_type,
                     q.prompt,
@@ -347,6 +353,7 @@ public class PsatRepository {
                     rs.getLong("question_id"),
                     rs.getInt("exam_year"),
                     rs.getString("exam_type"),
+                    rs.getString("subject"),
                     rs.getInt("question_num"),
                     rs.getString("material_type"),
                     rs.getString("prompt"),
@@ -430,6 +437,7 @@ public class PsatRepository {
                 rs.getLong("id"),
                 rs.getInt("exam_year"),
                 rs.getString("exam_type"),
+                rs.getString("subject"),
                 rs.getInt("question_num"),
                 rs.getString("material_type"),
                 calcTypes,

@@ -10,6 +10,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 1,
     examYear: 2024,
     examType: '5급',
+    subject: 'DATA_INTERP',
     questionNum: 1,
     materialType: 'TABLE',
     calcTypes: ['GROWTH_RATE', 'RATIO'],
@@ -142,6 +143,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 2,
     examYear: 2024,
     examType: '5급',
+    subject: 'DATA_INTERP',
     questionNum: 8,
     materialType: 'TABLE',
     calcTypes: ['WEIGHTED_AVG', 'RATIO', 'FRACTION_CMP'],
@@ -253,6 +255,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 3,
     examYear: 2023,
     examType: '5급',
+    subject: 'DATA_INTERP',
     questionNum: 14,
     materialType: 'REPORT_TABLE',
     calcTypes: ['RATIO', 'FRACTION_CMP'],
@@ -360,6 +363,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 4,
     examYear: 2023,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 11,
     materialType: 'GRAPH',
     calcTypes: ['TREND', 'GROWTH_RATE'],
@@ -426,6 +430,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 5,
     examYear: 2024,
     examType: '민경채',
+    subject: 'DATA_INTERP',
     questionNum: 5,
     materialType: 'TABLE',
     calcTypes: ['FRACTION_CMP', 'RATIO'],
@@ -525,6 +530,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 6,
     examYear: 2023,
     examType: '5급',
+    subject: 'DATA_INTERP',
     questionNum: 22,
     materialType: 'REPORT_TABLE',
     calcTypes: ['GROWTH_RATE', 'WEIGHTED_AVG', 'TREND'],
@@ -647,6 +653,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 7,
     examYear: 2026,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 1,
     materialType: 'TABLE',
     calcTypes: ['GROWTH_RATE', 'RATIO'],
@@ -779,6 +786,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 8,
     examYear: 2026,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 6,
     materialType: 'GRAPH',
     calcTypes: ['TREND', 'GROWTH_RATE'],
@@ -845,6 +853,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 9,
     examYear: 2026,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 12,
     materialType: 'REPORT_TABLE',
     calcTypes: ['RATIO', 'FRACTION_CMP'],
@@ -952,6 +961,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 10,
     examYear: 2026,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 18,
     materialType: 'TABLE',
     calcTypes: ['WEIGHTED_AVG', 'RATIO', 'GROWTH_RATE'],
@@ -1063,6 +1073,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 11,
     examYear: 2026,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 24,
     materialType: 'REPORT_TABLE',
     calcTypes: ['GROWTH_RATE', 'RATIO', 'TREND'],
@@ -1185,6 +1196,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 12,
     examYear: 2025,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 2,
     materialType: 'TABLE',
     calcTypes: ['FRACTION_CMP', 'RATIO'],
@@ -1284,6 +1296,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 13,
     examYear: 2025,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 7,
     materialType: 'GRAPH',
     calcTypes: ['TREND', 'RATIO', 'GROWTH_RATE'],
@@ -1350,6 +1363,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 14,
     examYear: 2025,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 13,
     materialType: 'REPORT_TABLE',
     calcTypes: ['WEIGHTED_AVG', 'RATIO'],
@@ -1450,6 +1464,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 15,
     examYear: 2025,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 19,
     materialType: 'TABLE',
     calcTypes: ['GROWTH_RATE', 'FRACTION_CMP'],
@@ -1565,6 +1580,7 @@ export const SEED_QUESTIONS: Question[] = [
     id: 16,
     examYear: 2025,
     examType: '7급',
+    subject: 'DATA_INTERP',
     questionNum: 25,
     materialType: 'REPORT_TABLE',
     calcTypes: ['FRACTION_CMP', 'RATIO', 'WEIGHTED_AVG'],
@@ -1662,6 +1678,719 @@ export const SEED_QUESTIONS: Question[] = [
       { number: 3, text: 'ㄱ, ㄷ, ㄹ' },
       { number: 4, text: 'ㄱ, ㄴ, ㄹ' },
       { number: 5, text: 'ㄱ, ㄴ, ㄷ, ㄹ' },
+    ],
+  },
+  // =========================================================================
+  // 2026년 7급 자료해석 추가 (2문항: id 17 ~ 18 -> 2026 7급 자료해석 총 7문항)
+  // =========================================================================
+  {
+    id: 17,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'DATA_INTERP',
+    questionNum: 9,
+    materialType: 'TABLE',
+    calcTypes: ['RATIO', 'WEIGHTED_AVG'],
+    prompt:
+      '다음 <표>는 2025년 권역별 청년 창업기업 수, 3년 생존율 및 평균 고용인원 현황이다. 이에 대한 설명으로 옳지 않은 것은?',
+    tableData: {
+      title: '<표> 2025년 권역별 청년 창업기업 현황 및 3년 생존율',
+      unit: '단위: 개, %, 명',
+      headers: [
+        [
+          { label: '권역' },
+          { label: '신규 창업기업 수(개)' },
+          { label: '3년 생존율(%)' },
+          { label: '평균 고용인원(명)' },
+        ],
+      ],
+      columnLabels: [
+        '신규 창업(개)',
+        '3년 생존율(%)',
+        '평균 고용인원(명)',
+      ],
+      rows: [
+        {
+          rowLabel: '서울',
+          cells: [
+            { display: '4,000', numeric: 4000 },
+            { display: '45.0', numeric: 45.0 },
+            { display: '4.5', numeric: 4.5 },
+          ],
+        },
+        {
+          rowLabel: '경기·인천',
+          cells: [
+            { display: '5,000', numeric: 5000 },
+            { display: '40.0', numeric: 40.0 },
+            { display: '4.0', numeric: 4.0 },
+          ],
+        },
+        {
+          rowLabel: '충청·강원',
+          cells: [
+            { display: '2,000', numeric: 2000 },
+            { display: '35.0', numeric: 35.0 },
+            { display: '3.5', numeric: 3.5 },
+          ],
+        },
+        {
+          rowLabel: '영남',
+          cells: [
+            { display: '3,000', numeric: 3000 },
+            { display: '42.0', numeric: 42.0 },
+            { display: '3.8', numeric: 3.8 },
+          ],
+        },
+        {
+          rowLabel: '호남·제주',
+          cells: [
+            { display: '1,000', numeric: 1000 },
+            { display: '38.0', numeric: 38.0 },
+            { display: '3.2', numeric: 3.2 },
+          ],
+        },
+        {
+          rowLabel: '5개 권역 합계',
+          isSummary: true,
+          cells: [
+            { display: '15,000', numeric: 15000 },
+            { display: '-' },
+            { display: '-' },
+          ],
+        },
+      ],
+      footnotes: [
+        '주1) 3년 생존 기업 수 = 신규 창업기업 수 × (3년 생존율 ÷ 100)이다.',
+      ],
+    },
+    choices: [
+      {
+        number: 1,
+        text: '3년 생존 기업 수가 가장 많은 권역은 경기·인천이다.',
+      },
+      {
+        number: 2,
+        text: '5개 권역 전체의 3년 생존율은 40%를 초과한다.',
+      },
+      {
+        number: 3,
+        text: '서울과 호남·제주를 합한 3년 생존 기업 수는 영남권의 2배를 초과한다.',
+      },
+      {
+        number: 4,
+        text: '신규 창업기업 수 기준 서울과 경기·인천의 합계 비중은 전체의 60%이다.',
+      },
+      {
+        number: 5,
+        text: '3년 생존율이 가장 높은 권역과 가장 낮은 권역의 생존율 격차는 10.0%p이다.',
+      },
+    ],
+  },
+  {
+    id: 18,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'DATA_INTERP',
+    questionNum: 20,
+    materialType: 'REPORT_TABLE',
+    calcTypes: ['GROWTH_RATE', 'WEIGHTED_AVG'],
+    prompt:
+      '다음 <표>는 2024년~2025년 주요 4개 온라인 플랫폼의 월간 활성 이용자(MAU)와 1인당 월평균 체류시간 현황이다. <보기>에서 옳은 설명만을 모두 고른 것은?',
+    reportTitle: '<보기>',
+    reportBlocks: [
+      {
+        label: 'ㄱ.',
+        text: '2025년 총 체류시간(MAU × 1인당 체류시간)이 가장 큰 플랫폼은 Q사이다.',
+      },
+      {
+        label: 'ㄴ.',
+        text: '2024년 대비 2025년 MAU 증가율이 가장 높은 플랫폼은 S사이다.',
+      },
+      {
+        label: 'ㄷ.',
+        text: '2024년 P사와 Q사의 총 체류시간은 서로 같다.',
+      },
+      {
+        label: 'ㄹ.',
+        text: 'R사는 2025년 1인당 월평균 체류시간이 증가하였으므로 총 체류시간도 2024년보다 증가하였다.',
+      },
+    ],
+    tableData: {
+      title: '<표> 주요 4개 온라인 플랫폼 MAU 및 1인당 체류시간',
+      unit: '단위: 만 명, 시간',
+      headers: [
+        [
+          { label: '플랫폼', rowSpan: 2, colSpan: 1 },
+          { label: '2024년', rowSpan: 1, colSpan: 2 },
+          { label: '2025년', rowSpan: 1, colSpan: 2 },
+        ],
+        [
+          { label: 'MAU(만 명)' },
+          { label: '1인당 체류(시간)' },
+          { label: 'MAU(만 명)' },
+          { label: '1인당 체류(시간)' },
+        ],
+      ],
+      columnLabels: [
+        '2024 MAU',
+        '2024 체류시간',
+        '2025 MAU',
+        '2025 체류시간',
+      ],
+      rows: [
+        {
+          rowLabel: 'P사',
+          cells: [
+            { display: '2,000', numeric: 2000 },
+            { display: '18', numeric: 18 },
+            { display: '2,200', numeric: 2200 },
+            { display: '20', numeric: 20 },
+          ],
+        },
+        {
+          rowLabel: 'Q사',
+          cells: [
+            { display: '1,500', numeric: 1500 },
+            { display: '24', numeric: 24 },
+            { display: '1,800', numeric: 1800 },
+            { display: '25', numeric: 25 },
+          ],
+        },
+        {
+          rowLabel: 'R사',
+          cells: [
+            { display: '1,000', numeric: 1000 },
+            { display: '15', numeric: 15 },
+            { display: '900', numeric: 900 },
+            { display: '16', numeric: 16 },
+          ],
+        },
+        {
+          rowLabel: 'S사',
+          cells: [
+            { display: '500', numeric: 500 },
+            { display: '30', numeric: 30 },
+            { display: '700', numeric: 700 },
+            { display: '30', numeric: 30 },
+          ],
+        },
+      ],
+      footnotes: [
+        '주1) 플랫폼별 총 체류시간 = MAU × 1인당 월평균 체류시간(단위: 만 시간)이다.',
+      ],
+    },
+    choices: [
+      { number: 1, text: 'ㄱ, ㄴ' },
+      { number: 2, text: 'ㄴ, ㄷ' },
+      { number: 3, text: 'ㄱ, ㄷ, ㄹ' },
+      { number: 4, text: 'ㄱ, ㄴ, ㄷ' },
+      { number: 5, text: 'ㄱ, ㄴ, ㄷ, ㄹ' },
+    ],
+  },
+  // =========================================================================
+  // 2026년 7급 언어논리 (5문항: id 19 ~ 23)
+  // =========================================================================
+  {
+    id: 19,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'VERBAL_LOGIC',
+    questionNum: 1,
+    materialType: 'PASSAGE',
+    calcTypes: ['READING_DETAIL'],
+    prompt: '다음 글의 내용과 일치하지 않는 것은?',
+    reportTitle: '<제시문> 공공데이터 개방과 가명정보·익명정보의 활용',
+    reportBlocks: [
+      {
+        label: '[1]',
+        text: '디지털 행정의 고도화 과정에서 가장 큰 걸림돌로 지목되는 것이 이른바 ‘데이터 사일로(Data Silo)’ 현상이다. 데이터 사일로란 부처 간 정보 시스템이 단절되어 동일한 행정 데이터를 각 기관이 중복 수집·보관하면서도 상호 공유하지 못하는 상태를 의미한다.',
+      },
+      {
+        label: '[2]',
+        text: '이러한 단절을 해소하고 데이터 기반 행정을 구현하기 위해 개인정보의 안전한 활용 기법으로 ‘가명처리’와 ‘익명처리’가 구분되어 운용된다. 가명정보는 개인정보의 일부를 삭제하거나 대체하여 추가 정보의 사용 없이는 특정 개인을 알아볼 수 없도록 처리한 정보로, 통계 작성·과학적 연구·공익적 기록보존 목적에 한해 정보주체의 동의 없이도 활용할 수 있다.',
+      },
+      {
+        label: '[3]',
+        text: '반면 익명정보는 시간·비용·기술 등을 합리적으로 고려할 때 다른 정보를 결합하더라도 더 이상 개인을 알아볼 수 없도록 처리한 정보이므로 개인정보 보호법의 적용 대상에서 제외된다. 한편 가명정보를 서로 다른 기관 간에 결합하고자 할 때는 반드시 국가가 지정한 데이터 전문기관을 거쳐야 하며, 결합된 정보를 이용해 특정 개인을 다시 식별하려는 행위는 법적으로 엄격히 금지된다.',
+      },
+    ],
+    choices: [
+      {
+        number: 1,
+        text: '부처 간 정보 시스템 단절로 동일한 행정 데이터를 중복 수집·보관하는 현상을 데이터 사일로라고 한다.',
+      },
+      {
+        number: 2,
+        text: '가명정보는 공익적 기록보존이나 과학적 연구 목적이라면 정보주체의 동의 없이 활용할 수 있다.',
+      },
+      {
+        number: 3,
+        text: '익명정보는 다른 정보를 결합해도 개인을 알아볼 수 없으며 개인정보 보호법의 적용 대상에서 제외된다.',
+      },
+      {
+        number: 4,
+        text: '가명정보를 외부 기관과 결합할 때는 당사자 기관 간 자율 협약만으로 데이터 전문기관을 거치지 않고 결합할 수 있다.',
+      },
+      {
+        number: 5,
+        text: '결합된 가명정보에서 특정 개인을 다시 식별하려는 행위는 법적으로 금지되어 있다.',
+      },
+    ],
+  },
+  {
+    id: 20,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'VERBAL_LOGIC',
+    questionNum: 5,
+    materialType: 'PASSAGE',
+    calcTypes: ['LOGIC_ARG', 'INFERENCE'],
+    prompt:
+      '다음 <조건>이 모두 참일 때, 반드시 참인 것만을 <보기>에서 모두 고른 것은?',
+    reportTitle: '<조건> 및 <보기>',
+    reportBlocks: [
+      {
+        label: '(가)',
+        text: 'A 정책이 채택되면 B 예산이 증액된다.',
+      },
+      {
+        label: '(나)',
+        text: 'B 예산이 증액되거나 C 조례가 개정되면 D 위원회가 신설된다.',
+      },
+      {
+        label: '(다)',
+        text: 'D 위원회가 신설되면 E 감사 보고서가 의무화된다.',
+      },
+      {
+        label: '(라)',
+        text: 'E 감사 보고서가 의무화되지 않았다.',
+      },
+      {
+        label: 'ㄱ.',
+        text: 'A 정책은 채택되지 않았다.',
+      },
+      {
+        label: 'ㄴ.',
+        text: 'C 조례는 개정되지 않았다.',
+      },
+      {
+        label: 'ㄷ.',
+        text: 'B 예산은 증액되지 않았으며 D 위원회도 신설되지 않았다.',
+      },
+    ],
+    choices: [
+      { number: 1, text: 'ㄱ' },
+      { number: 2, text: 'ㄴ' },
+      { number: 3, text: 'ㄱ, ㄴ' },
+      { number: 4, text: 'ㄴ, ㄷ' },
+      { number: 5, text: 'ㄱ, ㄴ, ㄷ' },
+    ],
+  },
+  {
+    id: 21,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'VERBAL_LOGIC',
+    questionNum: 10,
+    materialType: 'PASSAGE',
+    calcTypes: ['LOGIC_ARG'],
+    prompt: '다음 주장을 약화시키는 진술로 가장 적절한 것은?',
+    reportTitle: '<주장> K시 인공지능 신호 제어 시스템 효과 분석',
+    reportBlocks: [
+      {
+        label: '주장',
+        text: '최근 K시는 도심 주요 간선도로에 인공지능 신호 제어 시스템을 도입한 결과, 도입 후 3개월 만에 해당 구간의 평균 통행 속도가 도입 직전보다 18% 향상되었다. 따라서 인공지능 신호 제어 시스템이 K시 도심 교통 정체를 획기적으로 해소했다고 결론지을 수 있다.',
+      },
+    ],
+    choices: [
+      {
+        number: 1,
+        text: '인공지능 신호 제어 시스템을 도입한 인근 M시에서도 통행 속도가 15% 개선되었다.',
+      },
+      {
+        number: 2,
+        text: '도입 후 3개월은 여름방학과 휴가철이 겹쳐 평소보다 K시 도심 진입 차량 수 자체가 25% 감소한 시기였다.',
+      },
+      {
+        number: 3,
+        text: '인공지능 신호 제어 시스템 구축에 소요된 예산이 당초 계획보다 10% 절감되었다.',
+      },
+      {
+        number: 4,
+        text: 'K시 시민 대상 만족도 조사에서 신호 대기 시간이 줄었다는 응답이 70%를 넘었다.',
+      },
+      {
+        number: 5,
+        text: 'K시는 향후 2년 내에 외곽 순환도로에도 동일한 시스템을 확대 설치할 계획이다.',
+      },
+    ],
+  },
+  {
+    id: 22,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'VERBAL_LOGIC',
+    questionNum: 16,
+    materialType: 'PASSAGE',
+    calcTypes: ['INFERENCE', 'READING_DETAIL'],
+    prompt: '다음 글로부터 추론할 수 있는 내용으로 옳지 않은 것은?',
+    reportTitle: '<제시문> 전고체 배터리의 구조와 황화물계 전해질 공정',
+    reportBlocks: [
+      {
+        label: '[1]',
+        text: '기존 리튬이온 배터리는 액체 전해질을 사용하기 때문에 외부 충격이나 과열 시 누액 및 화재 위험이 상존한다. 또한 반복 충전 과정에서 음극 표면에 나뭇가지 모양의 리튬 결정(덴드라이트)이 자라나 분리막을 뚫을 경우 양극과 음극이 직접 만나 내부 단락이 발생할 수 있다.',
+      },
+      {
+        label: '[2]',
+        text: '차세대 대안으로 주목받는 전고체 배터리는 액체 전해질과 분리막의 역할을 하나의 고체 전해질로 대체한다. 고체 전해질은 물리적 강도가 높아 덴드라이트 성장을 효과적으로 억제하고 열적 안정성이 뛰어나다. 다만 고체 전해질과 전극이 딱딱한 고체끼리 맞닿기 때문에 접촉 면적이 좁아 계면 저항이 커지며, 이는 급속 충전 성능을 떨어뜨리는 주요 원인이 된다.',
+      },
+      {
+        label: '[3]',
+        text: '이를 보완하기 위해 고체 전해질 중에서도 비교적 연성이 높은 황화물계 소재에 높은 압력을 가해 계면 밀착도를 높이는 공정이 활발히 연구되고 있다. 그러나 황화물계 소재는 대기 중 수분과 반응하면 유독한 황화수소 가스를 발생시키므로, 양산 공정에서는 수분을 극도로 차단하는 초저습 환경(드라이룸) 구축이 필수적이다.',
+      },
+    ],
+    choices: [
+      {
+        number: 1,
+        text: '전고체 배터리는 별도의 분리막 없이 고체 전해질이 전해질과 분리막 기능을 겸한다.',
+      },
+      {
+        number: 2,
+        text: '리튬이온 배터리에서 덴드라이트가 분리막을 관통하면 내부 단락 위험이 커진다.',
+      },
+      {
+        number: 3,
+        text: '고체 전해질과 전극 사이의 접촉 면적을 넓히면 급속 충전 성능 개선에 도움이 될 수 있다.',
+      },
+      {
+        number: 4,
+        text: '황화물계 전고체 배터리를 양산하려면 수분을 철저히 차단하는 설비 투자가 요구된다.',
+      },
+      {
+        number: 5,
+        text: '황화물계 고체 전해질은 물리적 강도가 낮아 기존 액체 전해질보다 화재 위험이 더 크다.',
+      },
+    ],
+  },
+  {
+    id: 23,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'VERBAL_LOGIC',
+    questionNum: 22,
+    materialType: 'PASSAGE',
+    calcTypes: ['LOGIC_ARG', 'INFERENCE'],
+    prompt:
+      '다음 <조건>을 바탕으로 추론할 때, 정책 제안서를 작성한 사람과 참을 말한 사람을 바르게 짝지은 것은?',
+    reportTitle: '<조건> 진실과 거짓 추리',
+    reportBlocks: [
+      {
+        label: '상황',
+        text: 'A, B, C, D 4명의 공무원 중 정확히 1명이 이번 정책 제안서를 작성하였다. 아래 4명의 진술 중 오직 1명의 진술만 참이고 나머지 3명의 진술은 모두 거짓이다.',
+      },
+      {
+        label: 'A:',
+        text: '“내가 작성하지 않았다.”',
+      },
+      {
+        label: 'B:',
+        text: '“C가 작성했다.”',
+      },
+      {
+        label: 'C:',
+        text: '“B의 말은 거짓이다.”',
+      },
+      {
+        label: 'D:',
+        text: '“B가 작성했다.”',
+      },
+    ],
+    choices: [
+      { number: 1, text: '작성자: A, 참을 말한 사람: C' },
+      { number: 2, text: '작성자: B, 참을 말한 사람: D' },
+      { number: 3, text: '작성자: C, 참을 말한 사람: B' },
+      { number: 4, text: '작성자: D, 참을 말한 사람: A' },
+      { number: 5, text: '작성자: A, 참을 말한 사람: B' },
+    ],
+  },
+  // =========================================================================
+  // 2026년 7급 상황판단 (5문항: id 24 ~ 28)
+  // =========================================================================
+  {
+    id: 24,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'SITUATIONAL',
+    questionNum: 2,
+    materialType: 'LEGAL_RULE',
+    calcTypes: ['LEGAL_APPLY', 'CALC_DECISION'],
+    prompt:
+      '다음 <규정>에 따라 K시 공공체육관을 이용하려는 갑~무의 1일 이용료 계산으로 옳지 않은 것은?',
+    reportTitle: '<규정> K시 공공체육관 이용료 및 감면 조례',
+    reportBlocks: [
+      {
+        label: '제1조',
+        text: '(기본 이용료) K시 공공체육관의 1일 기본 이용료는 성인 10,000원, 청소년(만 18세 이하) 6,000원이다.',
+      },
+      {
+        label: '제2조',
+        text: '(개인 감면) 다음 각 호의 어느 하나에 해당하는 경우 기본 이용료를 감면한다. ① K시 거주 등록자: 20% 감면 / ② 국가유공자 또는 장애인: 50% 감면 / ③ 다자녀 가정(미성년 자녀 2인 이상) 구성원: 30% 감면.',
+      },
+      {
+        label: '제3조',
+        text: '(중복 감면 제한) 제2조의 감면 사유가 둘 이상 중복되는 경우에는 감면 비율이 가장 높은 1개 사유만 적용한다. 다만, 온라인 사전 예약 할인(10%)은 제2조의 감면이 적용된 금액에 대해 추가로 적용할 수 있다(원 단위 미만 절사).',
+      },
+      {
+        label: '제4조',
+        text: '(단체 할인) 20명 이상 단체가 동일 날짜에 일괄 예약하는 경우 1인당 기본 이용료에서 25%를 감면하되, 제2조의 개인 감면과 중복 적용하지 않는다(온라인 사전 예약 할인은 중복 가능).',
+      },
+    ],
+    choices: [
+      {
+        number: 1,
+        text: 'K시 거주 성인 갑이 현장 결제하는 경우 이용료는 8,000원이다.',
+      },
+      {
+        number: 2,
+        text: 'K시 거주 국가유공자 성인 을이 온라인 사전 예약하는 경우 이용료는 4,500원이다.',
+      },
+      {
+        number: 3,
+        text: '타 지역 거주 다자녀 가정 청소년 병이 현장 결제하는 경우 이용료는 4,200원이다.',
+      },
+      {
+        number: 4,
+        text: 'K시 거주 다자녀 가정 성인 정이 현장 결제하는 경우 이용료는 5,000원이다.',
+      },
+      {
+        number: 5,
+        text: '성인 20명 단체가 온라인 사전 예약으로 일괄 예약하는 경우 1인당 이용료는 6,750원이다.',
+      },
+    ],
+  },
+  {
+    id: 25,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'SITUATIONAL',
+    questionNum: 7,
+    materialType: 'LEGAL_RULE',
+    calcTypes: ['LEGAL_APPLY'],
+    prompt:
+      '다음 <규정>과 <달력 조건>을 적용한 정보공개청구 처리 사례로 옳지 않은 것은?',
+    reportTitle: '<규정> 정보공개청구 처리 기한 및 <달력 조건>',
+    reportBlocks: [
+      {
+        label: '제1조',
+        text: '(결정 기한) 공공기관은 정보공개청구를 받은 날부터 10일 이내에 공개 여부를 결정하여야 한다. 다만, 청구일이 포함된 날은 산입하지 않고 그 다음 날부터 기산한다.',
+      },
+      {
+        label: '제2조',
+        text: '(기한 연장) 부득이한 사유로 제1조의 기간 내에 결정할 수 없는 때에는 기간 만료일 다음 날부터 기산하여 10일의 범위에서 연장할 수 있으며, 연장 사유를 청구인에게 지체 없이 문서로 통지해야 한다.',
+      },
+      {
+        label: '제3조',
+        text: '(제3자 통지) 공개 청구된 정보가 제3자와 관련이 있는 경우 공공기관은 청구 사실을 제3자에게 지체 없이 통지해야 한다.',
+      },
+      {
+        label: '제4조',
+        text: '(말일 연장) 기간의 말일이 토요일 또는 공휴일에 해당하면 그 익일(다음 평일)로 기간이 만료된다.',
+      },
+      {
+        label: '달력',
+        text: '2026년 5월 1일(금)은 평일이고 5월 5일(화)은 공휴일(어린이날)이며, 그 외 토·일요일을 제외한 평일은 공휴일이 아니다. (토요일: 5/2, 5/9, 5/16, 5/23)',
+      },
+    ],
+    choices: [
+      {
+        number: 1,
+        text: '2026년 5월 1일(금)에 접수된 청구의 최초 결정 기한 만료일은 5월 11일(월)이다.',
+      },
+      {
+        number: 2,
+        text: '5월 1일(금) 접수 건을 부득이한 사유로 최대 기간(10일) 연장한 경우, 연장된 결정 기한 만료일은 5월 21일(목)이다.',
+      },
+      {
+        number: 3,
+        text: '5월 6일(수)에 접수된 청구의 최초 결정 기한 만료일은 토요일인 5월 16일이다.',
+      },
+      {
+        number: 4,
+        text: '결정 기한을 연장하는 경우 공공기관은 그 연장 사유를 청구인에게 문서로 통지해야 한다.',
+      },
+      {
+        number: 5,
+        text: '공개 청구된 정보가 제3자와 관련된 경우 공공기관은 제3자에게 청구 사실을 통지해야 한다.',
+      },
+    ],
+  },
+  {
+    id: 26,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'SITUATIONAL',
+    questionNum: 13,
+    materialType: 'PUZZLE_CASE',
+    calcTypes: ['CONDITION_PUZZLE'],
+    prompt:
+      '다음 <조건>을 모두 만족하도록 5개 부서의 대회의실 일정을 배정할 때, 화요일과 목요일에 사용하는 부서를 바르게 짝지은 것은?',
+    reportTitle: '<조건> 월~금 5개 부서 대회의실 배정',
+    reportBlocks: [
+      {
+        label: '기본',
+        text: '월요일부터 금요일까지 5일간 매일 1개 부서씩 총 5개 부서(기획, 재무, 인사, 법무, 홍보)가 대회의실을 중복 없이 사용한다.',
+      },
+      {
+        label: '(1)',
+        text: '기획은 월요일과 금요일에는 사용하지 않는다.',
+      },
+      {
+        label: '(2)',
+        text: '재무는 인사보다 바로 전날(연속된 요일)에 사용한다.',
+      },
+      {
+        label: '(3)',
+        text: '홍보는 법무보다 앞선 요일에 사용한다.',
+      },
+      {
+        label: '(4)',
+        text: '수요일에는 기획이 사용한다.',
+      },
+      {
+        label: '(5)',
+        text: '금요일에는 법무가 사용한다.',
+      },
+    ],
+    choices: [
+      { number: 1, text: '화요일: 재무, 목요일: 홍보' },
+      { number: 2, text: '화요일: 인사, 목요일: 홍보' },
+      { number: 3, text: '화요일: 홍보, 목요일: 인사' },
+      { number: 4, text: '화요일: 인사, 목요일: 재무' },
+      { number: 5, text: '화요일: 재무, 목요일: 인사' },
+    ],
+  },
+  {
+    id: 27,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'SITUATIONAL',
+    questionNum: 18,
+    materialType: 'PUZZLE_CASE',
+    calcTypes: ['CONDITION_PUZZLE'],
+    prompt:
+      '다음 <조건>을 모두 만족하도록 5명 중 TF팀 3명을 선발할 때, 최종 선발된 팀원으로 옳은 것은?',
+    reportTitle: '<조건> TF팀 3명 선발 제약 조건',
+    reportBlocks: [
+      {
+        label: '기본',
+        text: '갑, 을, 병, 정, 무 5명 중 정확히 3명을 선발하여 TF팀을 구성한다.',
+      },
+      {
+        label: '(1)',
+        text: '갑과 을 중 적어도 1명은 선발되어야 한다.',
+      },
+      {
+        label: '(2)',
+        text: '병이 선발되면 정은 선발될 수 없다.',
+      },
+      {
+        label: '(3)',
+        text: '무가 선발되면 갑도 반드시 선발되어야 한다.',
+      },
+      {
+        label: '(4)',
+        text: '을이 선발되면 병도 반드시 선발되어야 한다.',
+      },
+      {
+        label: '(5)',
+        text: '정은 반드시 선발된다.',
+      },
+    ],
+    choices: [
+      { number: 1, text: '갑, 을, 정' },
+      { number: 2, text: '갑, 병, 무' },
+      { number: 3, text: '갑, 정, 무' },
+      { number: 4, text: '을, 정, 무' },
+      { number: 5, text: '병, 정, 무' },
+    ],
+  },
+  {
+    id: 28,
+    examYear: 2026,
+    examType: '7급',
+    subject: 'SITUATIONAL',
+    questionNum: 23,
+    materialType: 'PUZZLE_CASE',
+    calcTypes: ['CALC_DECISION'],
+    prompt:
+      'K기관은 행사 물품 40상자를 48시간 이내에 배송해야 하며, 배송 중 파손 보험 가입이 필수이다. 다음 <표>의 4개 물류 업체 중 조건을 충족하면서 총비용이 가장 적은 업체와 그 총비용은?',
+    tableData: {
+      title: '<표> 물류 업체별 배송 요금 및 소요시간 비교',
+      unit: '단위: 원, 시간',
+      headers: [
+        [
+          { label: '업체' },
+          { label: '기본요금(원)' },
+          { label: '상자당 요금(원)' },
+          { label: '파손 보험료(원)' },
+          { label: '배송 소요시간(시간)' },
+        ],
+      ],
+      columnLabels: [
+        '기본요금(원)',
+        '상자당 요금(원)',
+        '파손 보험료(원)',
+        '소요시간(시간)',
+      ],
+      rows: [
+        {
+          rowLabel: 'A물류',
+          cells: [
+            { display: '100,000', numeric: 100000 },
+            { display: '3,000', numeric: 3000 },
+            { display: '30,000', numeric: 30000 },
+            { display: '24', numeric: 24 },
+          ],
+        },
+        {
+          rowLabel: 'B물류',
+          cells: [
+            { display: '60,000', numeric: 60000 },
+            { display: '4,000', numeric: 4000 },
+            { display: '20,000', numeric: 20000 },
+            { display: '36', numeric: 36 },
+          ],
+        },
+        {
+          rowLabel: 'C물류',
+          cells: [
+            { display: '40,000', numeric: 40000 },
+            { display: '3,500', numeric: 3500 },
+            { display: '25,000', numeric: 25000 },
+            { display: '60', numeric: 60 },
+          ],
+        },
+        {
+          rowLabel: 'D물류',
+          cells: [
+            { display: '120,000', numeric: 120000 },
+            { display: '2,500', numeric: 2500 },
+            { display: '40,000', numeric: 40000 },
+            { display: '18', numeric: 18 },
+          ],
+        },
+      ],
+      footnotes: [
+        '주1) 총비용 = 기본요금 + (상자당 요금 × 배송 상자 수) + 파손 보험료이다.',
+      ],
+    },
+    choices: [
+      { number: 1, text: 'A물류, 250,000원' },
+      { number: 2, text: 'B물류, 240,000원' },
+      { number: 3, text: 'C물류, 205,000원' },
+      { number: 4, text: 'D물류, 260,000원' },
+      { number: 5, text: 'B물류, 220,000원' },
     ],
   },
 ];
@@ -1874,6 +2603,154 @@ export const QUESTION_ANSWERS: Record<number, QuestionAnswer> = {
       'ㄴ. (O) 탐방로 1km당 탐방객 수는 북한산이 600/120 = 5.0만 명으로 가장 많습니다.',
       'ㄷ. (X) 북한산(600만 명)은 나머지 4개 합계(800만 명)의 75.0%로 80% 미만입니다.',
       'ㄹ. (O) 전체 평균은 234 ÷ 14 ≈ 16.71건으로 내장산(12.0건)보다 높고 지리산(18.0건)보다 낮습니다.',
+    ],
+  },
+  17: {
+    questionId: 17,
+    correctChoice: 3,
+    estimationTip:
+      '영남권 생존기업 수는 3,000×0.42=1,260개로 2배면 2,520개입니다. 서울(1,800)+호남·제주(380)=2,180개는 2,520개에 크게 못 미칩니다.',
+    explanationLines: [
+      '① (O) 3년 생존 기업 수는 경기·인천(2,000개) > 서울(1,800개) > 영남(1,260개) > 충청·강원(700개) > 호남·제주(380개) 순입니다.',
+      '② (O) 전체 생존 기업 6,140개 ÷ 15,000개 = 40.93%로 40%를 초과합니다.',
+      '③ (X) 서울(1,800) + 호남·제주(380) = 2,180개로 영남권(1,260)의 2배(2,520개) 미만입니다.',
+      '④ (O) 서울(4,000) + 경기·인천(5,000) = 9,000개로 전체(15,000)의 정확히 60%입니다.',
+      '⑤ (O) 최고 서울(45.0%) - 최저 충청·강원(35.0%) = 10.0%p입니다.',
+    ],
+  },
+  18: {
+    questionId: 18,
+    correctChoice: 4,
+    estimationTip:
+      'R사는 MAU가 -10% 감소했고 체류시간은 +1/15(+6.7%)만 늘었으므로 곱셈 근사(-10% + 6.7% ≈ -3.3%)로 총 체류시간이 줄었음을 암산으로 바로 파악할 수 있습니다.',
+    explanationLines: [
+      'ㄱ. (O) 2025년 총 체류시간은 Q사 45,000만 시간(1,800×25) > P사 44,000만 시간(2,200×20) > S사 21,000 > R사 14,400 순입니다.',
+      'ㄴ. (O) MAU 증가율은 S사(+40%) > Q사(+20%) > P사(+10%) > R사(-10%)입니다.',
+      'ㄷ. (O) 2024년 P사(2,000×18 = 36,000)와 Q사(1,500×24 = 36,000)는 정확히 같습니다.',
+      'ㄹ. (X) R사 총 체류시간은 2024년 15,000만 시간 → 2025년 14,400만 시간(900×16)으로 오히려 감소했습니다.',
+    ],
+  },
+  19: {
+    questionId: 19,
+    correctChoice: 4,
+    estimationTip:
+      '언어논리 일치·부합 문항에서는 ‘반드시 ~해야 한다’를 ‘~없이 자율적으로 할 수 있다’로 뒤집는 선지 함정을 먼저 체크하세요.',
+    explanationLines: [
+      '① (O) [1]문단에서 데이터 사일로의 정의와 정확히 일치합니다.',
+      '② (O) [2]문단에서 통계 작성·과학적 연구·공익적 기록보존 목적의 가명정보 활용 기준과 일치합니다.',
+      '③ (O) [3]문단에서 익명정보는 개인정보 보호법 적용 대상에서 제외된다고 명시되어 있습니다.',
+      '④ (X) [3]문단에 따라 기관 간 가명정보 결합 시에는 반드시 국가가 지정한 데이터 전문기관을 거쳐야 합니다.',
+      '⑤ (O) [3]문단 마지막 문장과 정확히 일치합니다.',
+    ],
+  },
+  20: {
+    questionId: 20,
+    correctChoice: 5,
+    estimationTip:
+      '부정 사실 (라) `¬E`에서 출발해 대우(Contraposition)로 연쇄 역추적하면 `¬E → ¬D → (¬B ∧ ¬C) → ¬A`가 10초 안에 도출됩니다.',
+    explanationLines: [
+      '• (라) `¬E`와 (다) `D → E`의 대우에 의해 `¬D`(D 위원회 미신설)가 반드시 참입니다.',
+      '• `¬D`와 (나) `(B ∨ C) → D`의 대우에 의해 `¬B ∧ ¬C`(B 예산 미증액 및 C 조례 미개정)가 반드시 참입니다.',
+      '• `¬B`와 (가) `A → B`의 대우에 의해 `¬A`(A 정책 미채택)도 반드시 참이므로 ㄱ, ㄴ, ㄷ 모두 참입니다.',
+    ],
+  },
+  21: {
+    questionId: 21,
+    correctChoice: 2,
+    estimationTip:
+      '인과관계 주장을 약화시키는 정석 패턴은 ‘결과(통행 속도 향상)를 설명할 수 있는 제3의 원인(교통량 자체 감소)’을 제시하는 것입니다.',
+    explanationLines: [
+      '① (강화) 타 도시의 유사한 성공 사례는 시스템 효과를 뒷받침합니다.',
+      '② (약화·정답) 여름방학·휴가철로 차량 수 자체가 25% 줄었다면 속도 향상이 AI 신호 시스템 덕분이라는 인과관계가 크게 약화됩니다.',
+      '③ (무관) 예산 절감은 교통 정체 해소 효과와 논리적 관련이 없습니다.',
+      '④ (강화) 시민 체감 대기 시간 감소는 주장을 지지합니다.',
+      '⑤ (무관) 향후 확대 계획은 도입 효과의 근거가 아닙니다.',
+    ],
+  },
+  22: {
+    questionId: 22,
+    correctChoice: 5,
+    estimationTip:
+      '과학 지문 추론에서는 소재별 특성(고체 전해질 전체의 장점 vs 황화물계 특유의 단점)을 서로 뒤섞어 놓은 오답 선지를 경계하세요.',
+    explanationLines: [
+      '① (O) [2]문단에서 고체 전해질이 액체 전해질과 분리막 역할을 하나로 대체한다고 설명합니다.',
+      '② (O) [1]문단에서 덴드라이트가 분리막을 뚫으면 내부 단락이 발생한다고 명시합니다.',
+      '③ (O) [2]문단의 접촉 면적 부족 → 계면 저항 증가 → 급속 충전 저하 인과에서 타당하게 추론됩니다.',
+      '④ (O) [3]문단의 초저습 환경(드라이룸) 필수 내용에서 추론 가능합니다.',
+      '⑤ (X) 고체 전해질은 열적 안정성이 뛰어나 화재 위험이 낮으며, 황화물계의 단점은 수분 접촉 시 황화수소 가스 발생입니다.',
+    ],
+  },
+  23: {
+    questionId: 23,
+    correctChoice: 1,
+    estimationTip:
+      '진실·거짓 퀴즈는 ‘모순쌍(B와 C)’을 먼저 찾으세요! B와 C 중 반드시 1명이 참이므로 나머지 A와 D는 자동으로 모두 거짓이 됩니다.',
+    explanationLines: [
+      '• B(“C가 작성”)와 C(“B의 말은 거짓”)는 모순 관계이므로 둘 중 정확히 1명만 참입니다.',
+      '• 전체에서 참이 오직 1명이므로 A와 D의 진술은 모두 거짓이어야 합니다.',
+      '• A(“내가 작성하지 않았다”)가 거짓 ⇒ 작성자는 **A**입니다.',
+      '• 작성자가 A이면 B(“C 작성”)는 거짓, C(“B는 거짓”)는 **참**, D(“B 작성”)는 거짓으로 조건과 완벽히 일치합니다.',
+    ],
+  },
+  24: {
+    questionId: 24,
+    correctChoice: 4,
+    estimationTip:
+      '법조문 계산 문제에서는 제3조 ‘중복 감면 제한(가장 높은 1개만 적용)’과 ‘온라인 할인 추가 적용 가능’의 예외 조항을 밑줄 치며 구분하세요.',
+    explanationLines: [
+      '① (O) 성인 10,000원 × (1 - 0.20) = 8,000원.',
+      '② (O) K시(20%)와 국가유공자(50%) 중 높은 50%만 적용(5,000원) 후 온라인 10% 추가 할인 = 4,500원.',
+      '③ (O) 청소년 6,000원 × (1 - 0.30) = 4,200원.',
+      '④ (X) K시(20%)와 다자녀(30%)는 중복 합산할 수 없고 높은 30%만 적용하므로 10,000 × 0.7 = 7,000원입니다.',
+      '⑤ (O) 단체 25% 감면(7,500원) 후 온라인 10% 추가 할인 = 6,750원.',
+    ],
+  },
+  25: {
+    questionId: 25,
+    correctChoice: 3,
+    estimationTip:
+      '초일 불산입이므로 ‘접수일 + 10일’을 바로 구한 뒤, 그 날짜가 토·일·공휴일이면 다음 월요일(평일)로 밀어 주면 됩니다(5/6 + 10일 = 5/16 토 → 5/18 월).',
+    explanationLines: [
+      '① (O) 5/1 접수 → 5/2부터 10일째는 5/11(월) 평일이므로 그대로 만료됩니다.',
+      '② (O) 만료 다음 날 5/12(화)부터 10일째는 5/21(목)입니다.',
+      '③ (X) 5/6 접수 → 10일째인 5/16은 토요일이므로 제4조에 따라 다음 평일인 5월 18일(월)로 만료됩니다.',
+      '④ (O) 제2조에 연장 사유를 지체 없이 문서로 통지해야 한다고 규정되어 있습니다.',
+      '⑤ (O) 제3조에 제3자 관련 시 지체 없이 통지해야 한다고 규정되어 있습니다.',
+    ],
+  },
+  26: {
+    questionId: 26,
+    correctChoice: 2,
+    estimationTip:
+      '확정 요일(수=기획, 금=법무)을 먼저 표에 박아 넣으면 연속 2칸이 남는 곳은 (월, 화)뿐이므로 `월=재무, 화=인사, 목=홍보`가 즉시 결정됩니다.',
+    explanationLines: [
+      '• (4) 수요일 = 기획, (5) 금요일 = 법무가 확정됩니다.',
+      '• 남은 요일은 {월, 화}와 {목}이며, (2) 연속 배치 조건(재무→인사)이 들어갈 수 있는 자리는 **월=재무, 화=인사**뿐입니다.',
+      '• 남은 목요일은 자동으로 **홍보**가 되며 (3) 홍보(목) < 법무(금) 조건도 충족합니다.',
+    ],
+  },
+  27: {
+    questionId: 27,
+    correctChoice: 3,
+    estimationTip:
+      '확정 조건 (5) `정 선발`에서 출발해 대우를 연쇄 적용하세요: `정 선발` → (2) `병 탈락` → (4) `을 탈락` → 남은 3명(`갑, 정, 무`) 확정!',
+    explanationLines: [
+      '• (5)에 따라 **정**이 반드시 선발됩니다.',
+      '• (2) `병 → ¬정`에 의해 **병**은 탈락합니다.',
+      '• (4) `을 → 병`의 대우에 의해 병이 탈락하면 **을**도 탈락합니다.',
+      '• 5명 중 을·병이 탈락하므로 정확히 3명을 채우려면 **갑, 정, 무**가 최종 선발되어야 하며 (1), (3) 조건도 모두 만족합니다.',
+    ],
+  },
+  28: {
+    questionId: 28,
+    correctChoice: 2,
+    estimationTip:
+      '가장 저렴해 보이는 C물류(205,000원)는 소요시간 60시간(> 48시간) 조건 위배 함정입니다! 조건 탈락 업체를 먼저 지운 뒤 계산하세요.',
+    explanationLines: [
+      '• C물류는 총비용 205,000원이나 배송 소요시간이 60시간으로 ‘48시간 이내’ 조건을 위배해 탈락합니다.',
+      '• A물류: 100,000 + (3,000×40) + 30,000 = 250,000원 (24시간·충족).',
+      '• B물류: 60,000 + (4,000×40) + 20,000 = **240,000원** (36시간·충족·최저가).',
+      '• D물류: 120,000 + (2,500×40) + 40,000 = 260,000원 (18시간·충족).',
     ],
   },
 };

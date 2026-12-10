@@ -52,10 +52,13 @@ const WeaknessDashboard = lazy(() =>
 import {
   CALC_TYPE_LABELS,
   MATERIAL_TYPE_LABELS,
+  SUBJECT_BADGE_STYLES,
+  SUBJECT_LABELS,
   type BookmarkItem,
   type ExtractedValue,
   type InkSettings,
   type InkStroke,
+  type PsatSubject,
   type Question,
   type QuestionCanvasState,
   type QuestionSessionState,
@@ -107,7 +110,13 @@ const EXAM_SORT_PRIORITY: Record<string, number> = {
   민경채: 2,
 };
 
-/** 최신 연도(2026 -> 2025 -> 2024 -> 2023) 및 7급 우선 정렬 */
+const SUBJECT_SORT_PRIORITY: Record<PsatSubject, number> = {
+  VERBAL_LOGIC: 0,
+  DATA_INTERP: 1,
+  SITUATIONAL: 2,
+};
+
+/** 최신 연도(2026 -> 2025 -> 2024 -> 2023), 7급 우선, 언어논리 -> 자료해석 -> 상황판단 순 정렬 */
 function sortQuestionsForDisplay(list: Question[]): Question[] {
   return [...list].sort((a, b) => {
     if (b.examYear !== a.examYear) return b.examYear - a.examYear;
@@ -115,6 +124,10 @@ function sortQuestionsForDisplay(list: Question[]): Question[] {
       (EXAM_SORT_PRIORITY[a.examType] ?? 9) -
       (EXAM_SORT_PRIORITY[b.examType] ?? 9);
     if (examDiff !== 0) return examDiff;
+    const subjDiff =
+      (SUBJECT_SORT_PRIORITY[a.subject] ?? 9) -
+      (SUBJECT_SORT_PRIORITY[b.subject] ?? 9);
+    if (subjDiff !== 0) return subjDiff;
     return a.questionNum - b.questionNum;
   });
 }
@@ -604,7 +617,7 @@ export default function App() {
     (b) => b.questionId === currentQuestion.id,
   );
 
-  // 상단 <select> 드롭다운도 연도·종류별 <optgroup>으로 묶어 표시
+  // 상단 <select> 드롭다운도 연도·종류·과목별 <optgroup>으로 묶어 표시
   const dropdownGroups = useMemo(() => {
     const groups: {
       label: string;
@@ -612,7 +625,7 @@ export default function App() {
     }[] = [];
     const map = new Map<string, { q: Question; idx: number }[]>();
     questions.forEach((q, idx) => {
-      const label = `${q.examYear}년 · ${q.examType}`;
+      const label = `${q.examYear}년 ${q.examType} · ${SUBJECT_LABELS[q.subject]}`;
       let list = map.get(label);
       if (!list) {
         list = [];
@@ -759,7 +772,7 @@ export default function App() {
                           }
                           return (
                             <option key={q.id} value={idx}>
-                              {q.examYear} {q.examType} #
+                              {q.examYear} {q.examType} [{SUBJECT_LABELS[q.subject]}] #
                               {String(q.questionNum).padStart(2, '0')} (
                               {MATERIAL_TYPE_LABELS[q.materialType]}){statusMark}
                             </option>
@@ -994,7 +1007,12 @@ export default function App() {
                     {currentQuestion.examYear} {currentQuestion.examType} #
                     {String(currentQuestion.questionNum).padStart(2, '0')}
                   </span>
-                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-xs font-bold ${SUBJECT_BADGE_STYLES[currentQuestion.subject]}`}
+                  >
+                    {SUBJECT_LABELS[currentQuestion.subject]}
+                  </span>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
                     {MATERIAL_TYPE_LABELS[currentQuestion.materialType]}
                   </span>
                   {currentQuestion.calcTypes.map((code) => (
@@ -1100,6 +1118,9 @@ export default function App() {
 
           <ScratchpadPanel
             mode={currentSession.mode}
+            hasNumericMaterial={Boolean(
+              currentQuestion.tableData || currentQuestion.chartData,
+            )}
             elapsedSec={currentSession.elapsedSec}
             targetSec={TARGET_TIME_SEC}
             selectedChoice={currentSession.selectedChoice}

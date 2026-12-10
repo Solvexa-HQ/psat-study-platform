@@ -27,6 +27,7 @@ import {
 import {
   EBBINGHAUS_STAGES,
   MATERIAL_TYPE_LABELS,
+  SUBJECT_LABELS,
   type BookmarkItem,
   type Question,
   type WeaknessSummary,
@@ -429,7 +430,8 @@ export function WeaknessDashboard({
           >
             {questions.map((q) => (
               <option key={q.id} value={q.id}>
-                {q.examYear} {q.examType} #{String(q.questionNum).padStart(2, '0')} (
+                {q.examYear} {q.examType} [{SUBJECT_LABELS[q.subject]}] #
+                {String(q.questionNum).padStart(2, '0')} (
                 {MATERIAL_TYPE_LABELS[q.materialType]})
               </option>
             ))}
