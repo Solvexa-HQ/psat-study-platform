@@ -1,0 +1,34 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+application-prod.yml
+application-secret.yml
+
+# Frontend (Node / Vite)
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Backend (Java / Gradle / Spring Boot)
+.gradle/
+build/
+out/
+target/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Keys, Certificates & Logs
+*.pem
+*.key
+*.crt
+*.log
+logs/
+
+# OS & Editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
