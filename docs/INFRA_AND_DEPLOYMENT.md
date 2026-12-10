@@ -86,8 +86,15 @@ flowchart LR
 
 ---
 
-## 5. 공유 Nginx 가상 호스트 라우팅 (`solvexa-proxy-net`)
+## 5. AWS S3 + CloudFront HTTPS 프론트엔드 배포 및 공유 Nginx 라우팅
 
-Phase 2 백엔드의 [`MULTI_PROJECT_NGINX_GUIDE.md`](https://github.com/Solvexa-HQ/cloud-ide-backend/blob/main/docs/MULTI_PROJECT_NGINX_GUIDE.md) 규약에 따라, 기존 공유 Nginx 컨테이너에 도메인(`server_name`) 블록만 추가하여 독립 서비스로 라우팅합니다:
-- `https://<IDE_DOMAIN>.duckdns.org` → `http://ide-was-server:8000` (Cloud Web IDE)
-- `https://<PSAT_DOMAIN>.duckdns.org` → `http://psat-backend:8080` (PSAT Spring Boot 3)
+### 1) 프론트엔드 (AWS S3 + CloudFront HTTPS)
+- **전용 S3 버킷 + CloudFront REST 원본(OAC 지원)** 구조로 전 구간 HTTPS 통신을 제공합니다.
+- **GitHub Actions 자동 배포 ([`.github/workflows/deploy-frontend.yml`](../.github/workflows/deploy-frontend.yml))**:
+  - 해시 정적 자산(`assets/*`): `Cache-Control: public, max-age=31536000, immutable`
+  - 진입 파일(`index.html`, `manifest.webmanifest`): `Cache-Control: public, max-age=60, must-revalidate`
+- **EC2 절전 대응**: `VITE_API_BASE_URL` 요청에 6초 `AbortController` 타임아웃을 적용해 EC2가 절전(OFF) 상태여도 무한 대기 없이 로컬 오프라인 채점·대시보드 모드로 자동 폴백합니다.
+
+### 2) 공유 EC2 Nginx 라우팅 (`solvexa-proxy-net`)
+- 기존 [`Solvexa-HQ/cloud-ide-backend`](https://github.com/Solvexa-HQ/cloud-ide-backend)의 공유 HTTPS Nginx 컨테이너를 `solvexa-proxy-net`에 연결해 Project 1(`/`)에 무영향으로 Project 2 API(`/psat/` → `http://psat-backend:8080/`)를 라우팅합니다.
+- 별도 도메인 분리 시 [`deploy/nginx-psat.conf.example`](../deploy/nginx-psat.conf.example) 규약으로 `server_name` 기반 가상 호스트로 확장할 수 있습니다.

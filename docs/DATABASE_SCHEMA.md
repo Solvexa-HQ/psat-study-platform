@@ -41,25 +41,29 @@ erDiagram
 
     QUESTIONS {
         bigint id PK
-        smallint exam_year "기출 연도 (예: 2024)"
-        text exam_type "5급 / 7급 / 민경채"
+        smallint exam_year "기출 연도 (2023~2026)"
+        text exam_type "7급 / 5급 / 민경채"
+        text subject "VERBAL_LOGIC / DATA_INTERP / SITUATIONAL"
         smallint question_num "문항 번호 (1~40)"
-        text material_type "TABLE / GRAPH / REPORT_TABLE"
-        text passage_md "지문 및 발문 (Markdown)"
+        text material_type "TABLE / GRAPH / REPORT_TABLE / PASSAGE / LEGAL_RULE / PUZZLE_CASE"
+        text prompt "문항 발문"
+        text report_title "지문·보고서·법조문 제목 (nullable)"
+        jsonb report_blocks "구조화 문단/조문/보기 배열 (XSS 차단)"
         jsonb table_data "통계표 구조화 데이터 (행/열/병합/단위/각주)"
-        text graph_image_url "그래프형 문항용 고해상도 이미지 URL (nullable)"
+        jsonb chart_data "SVG 그래프 시리즈 JSON (nullable)"
         jsonb choices "선지 1~5 JSON 배열"
     }
 
     QUESTION_ANSWERS {
         bigint question_id PK,FK "questions(id)"
-        smallint answer "정답 번호 (1~5)"
-        text explanation_md "상세 해설 및 어림산 팁 (Markdown)"
+        smallint correct_choice "정답 번호 (1~5)"
+        text estimation_tip "실전 어림산/풀이 전략 팁"
+        jsonb explanation_lines "선지별 상세 해설 배열"
     }
 
     CALC_TYPES {
-        text code PK "GROWTH_RATE / RATIO / WEIGHTED_AVG / TREND"
-        text display_name "증가율 비교 / 비중 산출 / 가중평균 등"
+        text code PK "11종 추론·계산 유형 코드"
+        text display_name "증가율 비교 / 일치·부합 / 법조문 적용 등"
     }
 
     QUESTION_CALC_TYPES {
@@ -137,3 +141,12 @@ erDiagram
 }
 ```
 - 각 셀에 표시 문자열(`display`)과 계산용 원시 숫자(`numeric`)를 분리 저장해 두면, 복습 모드에서 사용자가 두 셀을 탭할 때 파싱 오류 없이 즉시 정확한 증가율·비중을 산출할 수 있습니다.
+
+---
+
+## 4. 실서버 적용 및 RLS 검증 현황 (`v0.7`)
+
+- **실제 DDL/시드**: [`supabase/schema.sql`](../supabase/schema.sql), [`supabase/seed_questions.sql`](../supabase/seed_questions.sql)
+- **적재 규모**: 총 **28문항** (2026 7급 언어논리 5 · 자료해석 7 · 상황판단 5 / 2025 7급 5 / 2024·2023 6), 추론·계산 유형 마스터 **11종**, 매핑 **56건**
+- **보안 검증**: PostgreSQL `anon` 역할 전환 실측 테스트에서 `questions = 28건 조회`, **`question_answers = 0건(완전 차단)`** 검증 완료.
+- **EC2 연결**: IPv4 호환 Supabase Transaction Pooler(`port 6543`, `?prepareThreshold=0&sslmode=require`) + 개별 환경변수 주입 적용.
