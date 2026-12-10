@@ -2,6 +2,9 @@ package com.solvexa.psat.controller;
 
 import com.solvexa.psat.dto.PsatDtos.AttemptGradeResponse;
 import com.solvexa.psat.dto.PsatDtos.AttemptSubmitRequest;
+import com.solvexa.psat.dto.PsatDtos.BookmarkItemDto;
+import com.solvexa.psat.dto.PsatDtos.BookmarkReviewRequest;
+import com.solvexa.psat.dto.PsatDtos.BookmarkUpsertRequest;
 import com.solvexa.psat.dto.PsatDtos.CanvasRestoreResponse;
 import com.solvexa.psat.dto.PsatDtos.QuestionDto;
 import com.solvexa.psat.dto.PsatDtos.WeaknessSummaryResponse;
@@ -12,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -74,5 +78,41 @@ public class PsatController {
             @RequestParam(required = false) UUID userId
     ) {
         return psatService.getWeaknessSummary(userId);
+    }
+
+    /** 에빙하우스 오답 복습 큐 목록 조회 */
+    @GetMapping("/bookmarks")
+    public List<BookmarkItemDto> listBookmarks(
+            @RequestParam(required = false) UUID userId
+    ) {
+        return psatService.getBookmarks(userId);
+    }
+
+    /** 오답 복습 큐 등록 또는 메모 갱신 */
+    @PostMapping("/bookmarks")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<BookmarkItemDto> upsertBookmark(
+            @Valid @RequestBody BookmarkUpsertRequest request
+    ) {
+        return psatService.upsertBookmark(request);
+    }
+
+    /** 에빙하우스 복습 완료 처리 (1 -> 3 -> 7 -> 14 -> 30일 단계 진행) */
+    @PostMapping("/bookmarks/{questionId}/review")
+    public List<BookmarkItemDto> reviewBookmark(
+            @PathVariable long questionId,
+            @RequestBody(required = false) BookmarkReviewRequest request
+    ) {
+        return psatService.advanceBookmarkReview(questionId, request);
+    }
+
+    /** 오답 복습 큐에서 제거 */
+    @DeleteMapping("/bookmarks/{questionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteBookmark(
+            @PathVariable long questionId,
+            @RequestParam(required = false) UUID userId
+    ) {
+        psatService.deleteBookmark(questionId, userId);
     }
 }

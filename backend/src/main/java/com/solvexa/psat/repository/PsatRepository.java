@@ -3,12 +3,14 @@ package com.solvexa.psat.repository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.solvexa.psat.dto.PsatDtos.BookmarkItemDto;
 import com.solvexa.psat.dto.PsatDtos.CanvasRestoreResponse;
 import com.solvexa.psat.dto.PsatDtos.CategoryStatDto;
 import com.solvexa.psat.dto.PsatDtos.QuestionAnswerRecord;
 import com.solvexa.psat.dto.PsatDtos.QuestionDto;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collections;
@@ -314,6 +316,101 @@ public class PsatRepository {
             double accuracy = total > 0 ? round1((correct * 100.0) / total) : 0.0;
             return new OverallMetrics(total, correct, accuracy, avgTime);
         });
+    }
+
+    /**
+     * 에빙하우스 망각곡선 복습 큐 전체 조회 (다음 복습 예정일 오름차순)
+     */
+    public List<BookmarkItemDto> findBookmarksByUserId(UUID userId) {
+        String sql = """
+                SELECT
+                    b.id,
+                    b.question_id,
+                    q.exam_year,
+                    q.exam_type,
+                    q.question_num,
+                    q.material_type,
+                    q.prompt,
+                    b.memo,
+                    b.review_stage,
+                    b.next_review_date
+                FROM user_bookmarks b
+                INNER JOIN questions q ON b.question_id = q.id
+                WHERE b.user_id = :userId
+                ORDER BY b.next_review_date ASC, b.created_at DESC
+                """;
+        LocalDate today = LocalDate.now();
+        return jdbc.query(sql, Map.of("userId", userId), (rs, rowNum) -> {
+            LocalDate nextDate = rs.getObject("next_review_date", LocalDate.class);
+            return new BookmarkItemDto(
+                    rs.getObject("id", UUID.class),
+                    rs.getLong("question_id"),
+                    rs.getInt("exam_year"),
+                    rs.getString("exam_type"),
+                    rs.getInt("question_num"),
+                    rs.getString("material_type"),
+                    rs.getString("prompt"),
+                    rs.getString("memo"),
+                    rs.getInt("review_stage"),
+                    nextDate,
+                    nextDate != null && !nextDate.isAfter(today)
+            );
+        });
+    }
+
+    public Optional<Integer> findBookmarkStage(UUID userId, long questionId) {
+        String sql = """
+                SELECT review_stage
+                FROM user_bookmarks
+                WHERE user_id = :userId AND question_id = :questionId
+                """;
+        List<Integer> stages = jdbc.query(
+                sql,
+                Map.of("userId", userId, "questionId", questionId),
+                (rs, rowNum) -> rs.getInt("review_stage")
+        );
+        return stages.stream().findFirst();
+    }
+
+    public void upsertBookmark(UUID userId, long questionId, String memo, int reviewStage, LocalDate nextReviewDate) {
+        String sql = """
+                INSERT INTO user_bookmarks (user_id, question_id, memo, review_stage, next_review_date)
+                VALUES (:userId, :questionId, :memo, :reviewStage, :nextReviewDate)
+                ON CONFLICT (user_id, question_id) DO UPDATE SET
+                    memo = EXCLUDED.memo,
+                    review_stage = EXCLUDED.review_stage,
+                    next_review_date = EXCLUDED.next_review_date
+                """;
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userId", userId)
+                .addValue("questionId", questionId)
+                .addValue("memo", memo != null ? memo : "")
+                .addValue("reviewStage", reviewStage)
+                .addValue("nextReviewDate", nextReviewDate);
+        jdbc.update(sql, params);
+    }
+
+    public int updateBookmarkReviewStage(UUID userId, long questionId, int nextStage, LocalDate nextReviewDate) {
+        String sql = """
+                UPDATE user_bookmarks
+                SET review_stage = :nextStage,
+                    next_review_date = :nextReviewDate
+                WHERE user_id = :userId AND question_id = :questionId
+                """;
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userId", userId)
+                .addValue("questionId", questionId)
+                .addValue("nextStage", nextStage)
+                .addValue("nextReviewDate", nextReviewDate);
+        return jdbc.update(sql, params);
+    }
+
+    public void deleteBookmark(UUID userId, long questionId) {
+        String sql = """
+                DELETE FROM user_bookmarks
+                WHERE user_id = :userId AND question_id = :questionId
+                """;
+        jdbc.update(sql, Map.of("userId", userId, "questionId", questionId));
     }
 
     public record OverallMetrics(

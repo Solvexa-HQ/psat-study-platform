@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -102,6 +103,34 @@ public final class PsatDtos {
             double overallAvgTimeSec,
             List<CategoryStatDto> byMaterialType,
             List<CategoryStatDto> byCalcType
+    ) {}
+
+    /** 에빙하우스 망각곡선 복습 큐 저장/수정 요청 DTO */
+    public record BookmarkUpsertRequest(
+            UUID userId,
+            @NotNull Long questionId,
+            @Size(max = 500) String memo
+    ) {}
+
+    /** 에빙하우스 복습 완료 결과 기록 요청 DTO */
+    public record BookmarkReviewRequest(
+            UUID userId,
+            boolean remembered
+    ) {}
+
+    /** 에빙하우스 복습 큐 항목 응답 DTO */
+    public record BookmarkItemDto(
+            UUID id,
+            long questionId,
+            int examYear,
+            String examType,
+            int questionNum,
+            String materialType,
+            String prompt,
+            String memo,
+            int reviewStage,
+            LocalDate nextReviewDate,
+            boolean dueToday
     ) {}
 
     public record ApiErrorResponse(

@@ -9,7 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.solvexa.psat.dto.PsatDtos.AttemptGradeResponse;
+import com.solvexa.psat.dto.PsatDtos.BookmarkItemDto;
 import com.solvexa.psat.service.PsatService;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -97,5 +99,29 @@ class PsatControllerTest {
                         .content(invalidPayload))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void bookmarksEndpointReturnsReviewQueue() throws Exception {
+        BookmarkItemDto item = new BookmarkItemDto(
+                UUID.randomUUID(),
+                1L,
+                2024,
+                "5급",
+                1,
+                "TABLE",
+                "신재생에너지 발전량 현황",
+                "비중 변화로 증가율 비교하기",
+                3,
+                LocalDate.now(),
+                true
+        );
+        when(psatService.getBookmarks(any())).thenReturn(List.of(item));
+
+        mockMvc.perform(get("/api/bookmarks"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].questionId").value(1))
+                .andExpect(jsonPath("$[0].reviewStage").value(3))
+                .andExpect(jsonPath("$[0].dueToday").value(true));
     }
 }

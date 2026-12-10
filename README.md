@@ -62,7 +62,7 @@ flowchart TD
 
 ## 3. 레포지토리 구조 및 설계 문서 (`docs/`)
 
-현재 **Phase 3 경량 Spring Boot 3 백엔드 · Supabase 정규화 DDL · GHCR 원격 빌드 파이프라인 구현 완료(`v0.4`)** 단계입니다.
+현재 **Phase 4 Recharts 약점 진단 대시보드 · 에빙하우스 오답 복습 큐 구현 완료(`v0.5`)** 단계입니다.
 
 ```text
 psat-study-platform/
@@ -80,8 +80,9 @@ psat-study-platform/
 │       │   ├── StatisticalTable.tsx # 다단 병합 헤더 · 행/열 하이라이트 · 수치 복사/비교
 │       │   ├── ChartViewer.tsx      # 반응형 SVG 그래프 · 터치 포인트 수치 추출
 │       │   ├── ChoicePanel.tsx      # 선지 ①~⑤ 선택 · O/X/? 소거법 토글
-│       │   └── ScratchpadPanel.tsx  # 실전 자유 필기 계산 패드 · 복습 어림산 검증기 & 필기 복원
-│       └── App.tsx                  # 태블릿 가로 58:42 2단 분할 · 2분 30초 경고 타이머 · 수직 분할 저장
+│       │   ├── ScratchpadPanel.tsx  # 실전 자유 필기 계산 패드 · 복습 어림산 검증기 & 필기 복원
+│       │   └── WeaknessDashboard.tsx # Recharts 자료/계산 유형별 취약도 차트 · 에빙하우스 복습 큐
+│       └── App.tsx                  # 실전 풀이 <-> 약점 진단 탭 · 2분 30초 타이머 · 수직 분할 저장
 ├── backend/                         # 경량 Spring Boot 3.4 (Java 17 · Spring JDBC · 1GB EC2 튜닝)
 │   ├── Dockerfile                   # 멀티스테이지(Gradle 테스트/빌드 -> non-root JRE Alpine)
 │   ├── docker-compose.ec2.yml       # 공유 EC2 Pull 전용 배포 (mem_limit 320m · solvexa-proxy-net)
@@ -132,4 +133,4 @@ docker run --env-file .env -p 8080:8080 psat-backend
 - **Phase 1 (완료 · `v0.2`)**: 대표 6문항(통계표형 3 · 보고서+표 결합형 2 · 그래프형 1) JSONB 시드 구축, 태블릿 58:42 2단 분할 UI(행/열 하이라이트 + 선지 O/X/? 소거 + 2분 30초 경고 타이머 + 복습 어림산 검증기) 구현
 - **Phase 2 (완료 · `v0.3`)**: `PointerEvent` (`pointerType === 'pen'` vs `'touch'`) 팜 리젝션, `getCoalescedEvents()` + `perfect-freehand` 저지연 HTML5 Canvas 지문·표 오버레이, 우측 자유 필기 계산 패드 및 복습 모드 필기 복원 구현
 - **Phase 3 (완료 · `v0.4`)**: Supabase Project #2 정규화 DDL/시드(`supabase/`), 1GB EC2 경량 Spring Boot 3 REST API(`backend/` · Spring JDBC · `UseSerialGC`), 프론트엔드 API 연동+절전 폴백, GitHub Actions/GHCR 원격 빌드 및 공유 EC2 Nginx 라우팅 파이프라인 구축
-- **Phase 4 (예정)**: 카카오 OAuth 2.0 로그인 + 행동 로그 기반 약점 진단 Recharts 대시보드 + 에빙하우스 오답 복습 큐 완성
+- **Phase 4 (완료 · `v0.5`)**: Recharts 기반 자료/계산 유형별 정답률·평균 소요시간 약점 진단 대시보드('시간 잡아먹는 유형' 자동 경고) + 에빙하우스 망각곡선(`1→3→7→14→30일`) 오답 복습 큐 API·UI 완성 *(카카오 OAuth 2.0 소셜 로그인은 후속 확장)*

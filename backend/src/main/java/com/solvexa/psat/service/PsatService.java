@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.solvexa.psat.dto.PsatDtos.AttemptGradeResponse;
 import com.solvexa.psat.dto.PsatDtos.AttemptSubmitRequest;
+import com.solvexa.psat.dto.PsatDtos.BookmarkItemDto;
+import com.solvexa.psat.dto.PsatDtos.BookmarkReviewRequest;
+import com.solvexa.psat.dto.PsatDtos.BookmarkUpsertRequest;
 import com.solvexa.psat.dto.PsatDtos.CanvasRestoreResponse;
 import com.solvexa.psat.dto.PsatDtos.QuestionAnswerRecord;
 import com.solvexa.psat.dto.PsatDtos.QuestionDto;
@@ -12,6 +15,7 @@ import com.solvexa.psat.dto.PsatDtos.WeaknessSummaryResponse;
 import com.solvexa.psat.repository.PsatRepository;
 import com.solvexa.psat.repository.PsatRepository.OverallMetrics;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -30,6 +34,8 @@ public class PsatService {
 
     // 1GB RAM EC2 메모리 보호를 위한 단일 필기 페이로드 상한 (512KB)
     private static final int MAX_CANVAS_BYTES = 512 * 1024;
+    // 에빙하우스 망각곡선 복습 주기(일)
+    private static final List<Integer> EBBINGHAUS_STAGES = List.of(1, 3, 7, 14, 30);
 
     private final PsatRepository repository;
     private final ObjectMapper objectMapper;
@@ -141,6 +147,50 @@ public class PsatService {
                 repository.aggregateByMaterialType(effectiveUserId),
                 repository.aggregateByCalcType(effectiveUserId)
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookmarkItemDto> getBookmarks(UUID userId) {
+        UUID effectiveUserId = userId != null ? userId : defaultDemoUserId;
+        return repository.findBookmarksByUserId(effectiveUserId);
+    }
+
+    @Transactional
+    public List<BookmarkItemDto> upsertBookmark(BookmarkUpsertRequest req) {
+        UUID effectiveUserId = req.userId() != null ? req.userId() : defaultDemoUserId;
+        int currentStage = repository.findBookmarkStage(effectiveUserId, req.questionId()).orElse(1);
+        LocalDate nextDate = LocalDate.now().plusDays(currentStage);
+        repository.upsertBookmark(effectiveUserId, req.questionId(), req.memo(), currentStage, nextDate);
+        return repository.findBookmarksByUserId(effectiveUserId);
+    }
+
+    /**
+     * 에빙하우스 복습 단계 진행: 기억 성공 시 1 -> 3 -> 7 -> 14 -> 30일, 실패 시 1일로 리셋
+     */
+    @Transactional
+    public List<BookmarkItemDto> advanceBookmarkReview(long questionId, BookmarkReviewRequest req) {
+        UUID effectiveUserId = (req != null && req.userId() != null) ? req.userId() : defaultDemoUserId;
+        int currentStage = repository.findBookmarkStage(effectiveUserId, questionId)
+                .orElseThrow(() -> new NoSuchElementException("복습 큐에서 해당 문항을 찾을 수 없습니다: questionId=" + questionId));
+
+        int nextStage;
+        if (req != null && req.remembered()) {
+            int idx = EBBINGHAUS_STAGES.indexOf(currentStage);
+            nextStage = (idx >= 0 && idx < EBBINGHAUS_STAGES.size() - 1)
+                    ? EBBINGHAUS_STAGES.get(idx + 1)
+                    : EBBINGHAUS_STAGES.get(EBBINGHAUS_STAGES.size() - 1);
+        } else {
+            nextStage = 1;
+        }
+        LocalDate nextDate = LocalDate.now().plusDays(nextStage);
+        repository.updateBookmarkReviewStage(effectiveUserId, questionId, nextStage, nextDate);
+        return repository.findBookmarksByUserId(effectiveUserId);
+    }
+
+    @Transactional
+    public void deleteBookmark(long questionId, UUID userId) {
+        UUID effectiveUserId = userId != null ? userId : defaultDemoUserId;
+        repository.deleteBookmark(effectiveUserId, questionId);
     }
 
     private int countJsonArray(JsonNode node) {

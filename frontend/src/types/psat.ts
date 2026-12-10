@@ -181,3 +181,38 @@ export const MATERIAL_TYPE_LABELS: Record<MaterialType, string> = {
   GRAPH: '그래프형',
   REPORT_TABLE: '보고서+표 결합형',
 };
+
+export const EBBINGHAUS_STAGES = [1, 3, 7, 14, 30] as const;
+
+export interface CategoryStat {
+  code: string;
+  label: string;
+  attempts: number;
+  correctCount: number;
+  accuracyPct: number;
+  avgTimeSec: number;
+  isWeak: boolean;
+}
+
+export interface WeaknessSummary {
+  totalAttempts: number;
+  totalCorrect: number;
+  overallAccuracyPct: number;
+  overallAvgTimeSec: number;
+  byMaterialType: CategoryStat[];
+  byCalcType: CategoryStat[];
+}
+
+export interface BookmarkItem {
+  id: string;
+  questionId: number;
+  examYear: number;
+  examType: string;
+  questionNum: number;
+  materialType: MaterialType;
+  prompt: string;
+  memo: string;
+  reviewStage: number;
+  nextReviewDate: string;
+  dueToday: boolean;
+}

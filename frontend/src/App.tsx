@@ -1,6 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   AlertTriangle,
+  BarChart3,
+  Bookmark,
+  BookmarkCheck,
   BookOpenCheck,
   CheckCircle2,
   ChevronLeft,
@@ -12,8 +23,14 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
+  advanceBookmarkReviewWithFallback,
+  computeLocalWeakness,
+  deleteBookmarkWithFallback,
+  fetchBookmarksWithFallback,
   fetchQuestionsWithFallback,
+  fetchWeaknessWithFallback,
   submitAttemptWithFallback,
+  upsertBookmarkWithFallback,
   type ApiSource,
 } from './api/psatApi';
 import { ChartViewer } from './components/ChartViewer';
@@ -23,20 +40,30 @@ import { InkToolbar } from './components/InkToolbar';
 import { ScratchpadPanel } from './components/ScratchpadPanel';
 import { StatisticalTable } from './components/StatisticalTable';
 import { QUESTION_ANSWERS, SEED_QUESTIONS } from './data/seedQuestions';
+
+// Recharts 차트 번들을 지연 로딩해 실전 풀이 초기 로딩 속도를 100KB 이하로 유지
+const WeaknessDashboard = lazy(() =>
+  import('./components/WeaknessDashboard').then((m) => ({
+    default: m.WeaknessDashboard,
+  })),
+);
 import {
   CALC_TYPE_LABELS,
   MATERIAL_TYPE_LABELS,
+  type BookmarkItem,
   type ExtractedValue,
   type InkSettings,
   type InkStroke,
   type Question,
   type QuestionCanvasState,
   type QuestionSessionState,
+  type WeaknessSummary,
 } from './types/psat';
 
 const TARGET_TIME_SEC = 150; // PSAT 자료해석 문항당 목표 시간: 2분 30초
 const SESSION_STORAGE_KEY = 'solvexa_psat_sessions_v1';
 const CANVAS_STORAGE_KEY = 'solvexa_psat_canvases_v1';
+const BOOKMARK_STORAGE_KEY = 'solvexa_psat_bookmarks_v1';
 
 function createInitialSession(): QuestionSessionState {
   return {
@@ -79,9 +106,13 @@ function formatTimer(totalSec: number): string {
 }
 
 export default function App() {
+  const [activeView, setActiveView] = useState<'workspace' | 'dashboard'>(
+    'workspace',
+  );
   const [questions, setQuestions] = useState<Question[]>(SEED_QUESTIONS);
   const [apiSource, setApiSource] = useState<ApiSource>('local');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDashboardLoading, setIsDashboardLoading] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [sessions, setSessions] = useState<Record<number, QuestionSessionState>>(
@@ -90,6 +121,12 @@ export default function App() {
   // 대용량 필기 스트로크는 세션 통계와 수직 분할하여 별도 키에 저장
   const [canvases, setCanvases] = useState<Record<number, QuestionCanvasState>>(
     () => loadJsonStorage(CANVAS_STORAGE_KEY, {}),
+  );
+  const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() =>
+    loadJsonStorage(BOOKMARK_STORAGE_KEY, []),
+  );
+  const [weaknessSummary, setWeaknessSummary] = useState<WeaknessSummary>(() =>
+    computeLocalWeakness(SEED_QUESTIONS, loadJsonStorage(SESSION_STORAGE_KEY, {})),
   );
   const [isTimerPaused, setIsTimerPaused] = useState(false);
   const [showInkOverlay, setShowInkOverlay] = useState(true);
@@ -111,10 +148,28 @@ export default function App() {
       setQuestions(res.questions);
       setApiSource(res.source);
     });
+    fetchBookmarksWithFallback(loadJsonStorage(BOOKMARK_STORAGE_KEY, [])).then(
+      (res) => {
+        if (!active) return;
+        setBookmarks(res.items);
+      },
+    );
     return () => {
       active = false;
     };
   }, []);
+
+  const refreshDashboardData = useCallback(async () => {
+    setIsDashboardLoading(true);
+    const [weakRes, bmRes] = await Promise.all([
+      fetchWeaknessWithFallback(questions, sessions),
+      fetchBookmarksWithFallback(bookmarks),
+    ]);
+    setWeaknessSummary(weakRes.summary);
+    setBookmarks(bmRes.items);
+    setApiSource(weakRes.source);
+    setIsDashboardLoading(false);
+  }, [questions, sessions, bookmarks]);
 
   const currentQuestion = questions[currentIdx] ?? questions[0];
   const currentSession = useMemo(
@@ -145,6 +200,17 @@ export default function App() {
     }
   }, [canvases]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        BOOKMARK_STORAGE_KEY,
+        JSON.stringify(bookmarks),
+      );
+    } catch {
+      // 무시
+    }
+  }, [bookmarks]);
+
   const updateCurrentSession = useCallback(
     (updater: (prev: QuestionSessionState) => QuestionSessionState) => {
       const qId = currentQuestion.id;
@@ -173,9 +239,13 @@ export default function App() {
     [currentQuestion.id],
   );
 
-  // 실전 모드일 때만 문항별 1초 타이머 동작
+  // 실전 풀이 화면 & 실전 모드일 때만 문항별 1초 타이머 동작
   useEffect(() => {
-    if (currentSession.mode !== 'practice' || isTimerPaused) {
+    if (
+      activeView !== 'workspace' ||
+      currentSession.mode !== 'practice' ||
+      isTimerPaused
+    ) {
       return;
     }
     const timerId = window.setInterval(() => {
@@ -186,7 +256,7 @@ export default function App() {
       );
     }, 1000);
     return () => window.clearInterval(timerId);
-  }, [currentSession.mode, isTimerPaused, updateCurrentSession]);
+  }, [activeView, currentSession.mode, isTimerPaused, updateCurrentSession]);
 
   const isOverTime = currentSession.elapsedSec > TARGET_TIME_SEC;
 
@@ -451,6 +521,66 @@ export default function App() {
     updateCurrentCanvas(() => createInitialCanvas());
   };
 
+  const handleOpenDashboard = () => {
+    setActiveView('dashboard');
+    void refreshDashboardData();
+  };
+
+  const handleOpenQuestionFromDashboard = (questionId: number) => {
+    const idx = questions.findIndex((q) => q.id === questionId);
+    if (idx >= 0) {
+      setCurrentIdx(idx);
+    }
+    setActiveView('workspace');
+    setIsTimerPaused(false);
+  };
+
+  const handleAddBookmark = async (question: Question, memo: string) => {
+    const res = await upsertBookmarkWithFallback(question, memo, bookmarks);
+    setBookmarks(res.items);
+    setApiSource(res.source);
+  };
+
+  const handleToggleCurrentBookmark = async () => {
+    const exists = bookmarks.some((b) => b.questionId === currentQuestion.id);
+    if (exists) {
+      const res = await deleteBookmarkWithFallback(
+        currentQuestion.id,
+        bookmarks,
+      );
+      setBookmarks(res.items);
+      setApiSource(res.source);
+    } else {
+      const defaultMemo =
+        currentSession.scratchpadNote.trim().slice(0, 120) ||
+        `${currentQuestion.examYear} ${currentQuestion.examType} #${currentQuestion.questionNum} 복습 필요`;
+      await handleAddBookmark(currentQuestion, defaultMemo);
+    }
+  };
+
+  const handleAdvanceBookmarkReview = async (
+    questionId: number,
+    remembered: boolean,
+  ) => {
+    const res = await advanceBookmarkReviewWithFallback(
+      questionId,
+      remembered,
+      bookmarks,
+    );
+    setBookmarks(res.items);
+    setApiSource(res.source);
+  };
+
+  const handleDeleteBookmark = async (questionId: number) => {
+    const res = await deleteBookmarkWithFallback(questionId, bookmarks);
+    setBookmarks(res.items);
+    setApiSource(res.source);
+  };
+
+  const isCurrentBookmarked = bookmarks.some(
+    (b) => b.questionId === currentQuestion.id,
+  );
+
   const hasHighlights =
     currentSession.highlightedRows.length > 0 ||
     currentSession.highlightedCols.length > 0;
@@ -469,7 +599,7 @@ export default function App() {
       <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs">
         <header className="safe-top safe-x border-b border-slate-200">
           <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 py-2">
-            {/* 좌측: 브랜드 + 기출 문항 선택기 */}
+            {/* 좌측: 브랜드 + 화면 전환 탭 + 기출 문항 선택기 */}
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-2 pr-1">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-xs font-extrabold text-white">
@@ -494,166 +624,242 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1">
+              {/* 실전 풀이 <-> 약점 진단 대시보드 전환 탭 */}
+              <div
+                className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+                role="tablist"
+                aria-label="메인 화면 전환"
+              >
                 <button
                   type="button"
-                  onClick={() => handleMoveQuestion(currentIdx - 1)}
-                  disabled={currentIdx === 0}
-                  aria-label="이전 문항"
-                  className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  role="tab"
+                  aria-selected={activeView === 'workspace'}
+                  onClick={() => setActiveView('workspace')}
+                  className={[
+                    'touch-target inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-bold transition-colors',
+                    activeView === 'workspace'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900',
+                  ].join(' ')}
                 >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>실전 풀이</span>
                 </button>
-
-                <label htmlFor="question-select" className="sr-only">
-                  기출 문항 선택
-                </label>
-                <select
-                  id="question-select"
-                  value={currentIdx}
-                  onChange={(e) => handleMoveQuestion(Number(e.target.value))}
-                  className="touch-target rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 sm:text-sm"
-                >
-                  {questions.map((q, idx) => {
-                    const s = sessions[q.id];
-                    let statusMark = '';
-                    if (s?.mode === 'review') {
-                      const expected =
-                        s.gradedAnswer?.correctChoice ??
-                        QUESTION_ANSWERS[q.id]?.correctChoice;
-                      statusMark =
-                        expected && s.selectedChoice === expected
-                          ? ' [정답]'
-                          : ' [오답]';
-                    }
-                    return (
-                      <option key={q.id} value={idx}>
-                        {q.examYear} {q.examType} #
-                        {String(q.questionNum).padStart(2, '0')} (
-                        {MATERIAL_TYPE_LABELS[q.materialType]}){statusMark}
-                      </option>
-                    );
-                  })}
-                </select>
-
                 <button
                   type="button"
-                  onClick={() => handleMoveQuestion(currentIdx + 1)}
-                  disabled={currentIdx === questions.length - 1}
-                  aria-label="다음 문항"
-                  className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  role="tab"
+                  aria-selected={activeView === 'dashboard'}
+                  onClick={handleOpenDashboard}
+                  className={[
+                    'touch-target inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-bold transition-colors',
+                    activeView === 'dashboard'
+                      ? 'bg-white text-indigo-700 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900',
+                  ].join(' ')}
                 >
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>약점 · 복습</span>
+                  {bookmarks.length > 0 && (
+                    <span className="rounded-full bg-indigo-100 px-1.5 py-0.2 text-[10px] font-extrabold text-indigo-700 tabular-nums">
+                      {bookmarks.length}
+                    </span>
+                  )}
                 </button>
               </div>
-            </div>
 
-            {/* 우측: 모드 배지 + 2분 30초 목표 타이머 + 채점/초기화 버튼 */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={[
-                  'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold',
-                  currentSession.mode === 'practice'
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-indigo-100 text-indigo-800',
-                ].join(' ')}
-              >
-                {currentSession.mode === 'practice' ? '실전 모드' : '복습 모드'}
-              </span>
-
-              <div
-                role="timer"
-                aria-live="off"
-                className={[
-                  'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-bold tabular-nums transition-colors',
-                  isOverTime
-                    ? 'border-rose-300 bg-rose-50 text-rose-700'
-                    : 'border-slate-200 bg-slate-50 text-slate-800',
-                ].join(' ')}
-              >
-                {isOverTime ? (
-                  <AlertTriangle
-                    className="h-4 w-4 text-rose-600"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Clock className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                )}
-                <span>{formatTimer(currentSession.elapsedSec)}</span>
-                <span className="text-[11px] font-medium opacity-70">
-                  / 02:30
-                </span>
-
-                {currentSession.mode === 'practice' && (
+              {activeView === 'workspace' && (
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setIsTimerPaused((p) => !p)}
-                    aria-label={
-                      isTimerPaused ? '타이머 재개' : '타이머 일시정지'
-                    }
-                    className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                    onClick={() => handleMoveQuestion(currentIdx - 1)}
+                    disabled={currentIdx === 0}
+                    aria-label="이전 문항"
+                    className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                   >
-                    {isTimerPaused ? (
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+
+                  <label htmlFor="question-select" className="sr-only">
+                    기출 문항 선택
+                  </label>
+                  <select
+                    id="question-select"
+                    value={currentIdx}
+                    onChange={(e) => handleMoveQuestion(Number(e.target.value))}
+                    className="touch-target rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 sm:text-sm"
+                  >
+                    {questions.map((q, idx) => {
+                      const s = sessions[q.id];
+                      let statusMark = '';
+                      if (s?.mode === 'review') {
+                        const expected =
+                          s.gradedAnswer?.correctChoice ??
+                          QUESTION_ANSWERS[q.id]?.correctChoice;
+                        statusMark =
+                          expected && s.selectedChoice === expected
+                            ? ' [정답]'
+                            : ' [오답]';
+                      }
+                      return (
+                        <option key={q.id} value={idx}>
+                          {q.examYear} {q.examType} #
+                          {String(q.questionNum).padStart(2, '0')} (
+                          {MATERIAL_TYPE_LABELS[q.materialType]}){statusMark}
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() => handleMoveQuestion(currentIdx + 1)}
+                    disabled={currentIdx === questions.length - 1}
+                    aria-label="다음 문항"
+                    className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 우측: 풀이 화면 전용 모드 배지 + 2분 30초 목표 타이머 + 복습 큐 담기 + 채점 버튼 */}
+            {activeView === 'workspace' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleCurrentBookmark}
+                  aria-pressed={isCurrentBookmarked}
+                  title="에빙하우스 오답 복습 큐에 저장/해제"
+                  className={[
+                    'touch-target inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
+                    isCurrentBookmarked
+                      ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+                  ].join(' ')}
+                >
+                  {isCurrentBookmarked ? (
+                    <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span className="hidden lg:inline">
+                    {isCurrentBookmarked ? '복습 큐 저장됨' : '복습 큐 담기'}
+                  </span>
+                </button>
+
+                <span
+                  className={[
+                    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold',
+                    currentSession.mode === 'practice'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-indigo-100 text-indigo-800',
+                  ].join(' ')}
+                >
+                  {currentSession.mode === 'practice'
+                    ? '실전 모드'
+                    : '복습 모드'}
+                </span>
+
+                <div
+                  role="timer"
+                  aria-live="off"
+                  className={[
+                    'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-bold tabular-nums transition-colors',
+                    isOverTime
+                      ? 'border-rose-300 bg-rose-50 text-rose-700'
+                      : 'border-slate-200 bg-slate-50 text-slate-800',
+                  ].join(' ')}
+                >
+                  {isOverTime ? (
+                    <AlertTriangle
+                      className="h-4 w-4 text-rose-600"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Clock
+                      className="h-4 w-4 text-slate-500"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{formatTimer(currentSession.elapsedSec)}</span>
+                  <span className="text-[11px] font-medium opacity-70">
+                    / 02:30
+                  </span>
+
+                  {currentSession.mode === 'practice' && (
+                    <button
+                      type="button"
+                      onClick={() => setIsTimerPaused((p) => !p)}
+                      aria-label={
+                        isTimerPaused ? '타이머 재개' : '타이머 일시정지'
+                      }
+                      className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                    >
+                      {isTimerPaused ? (
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleResetQuestion}
+                  aria-label="현재 문항 초기화"
+                  title="현재 문항 풀이 기록 및 필기 초기화"
+                  className="touch-target inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">다시 풀기</span>
+                </button>
+
+                {currentSession.mode === 'practice' ? (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={handleSubmitGrade}
+                    className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
+                  >
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    {isSubmitting ? '채점 중...' : '채점 및 복습'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleMoveQuestion(
+                        currentIdx < questions.length - 1 ? currentIdx + 1 : 0,
+                      )
+                    }
+                    className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
+                  >
+                    <BookOpenCheck className="h-4 w-4" aria-hidden="true" />
+                    {currentIdx < questions.length - 1
+                      ? '다음 문항 풀기'
+                      : '1번 문항으로'}
                   </button>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={handleResetQuestion}
-                aria-label="현재 문항 초기화"
-                title="현재 문항 풀이 기록 및 필기 초기화"
-                className="touch-target inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">다시 풀기</span>
-              </button>
-
-              {currentSession.mode === 'practice' ? (
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={handleSubmitGrade}
-                  className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
-                >
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  {isSubmitting ? '채점 중...' : '채점 및 복습'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleMoveQuestion(
-                      currentIdx < questions.length - 1 ? currentIdx + 1 : 0,
-                    )
-                  }
-                  className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
-                >
-                  <BookOpenCheck className="h-4 w-4" aria-hidden="true" />
-                  {currentIdx < questions.length - 1
-                    ? '다음 문항 풀기'
-                    : '1번 문항으로'}
-                </button>
-              )}
-            </div>
+            )}
           </div>
         </header>
 
-        {/* 태블릿 스타일러스(Apple Pencil / S Pen) & PC 필기 툴바 */}
-        <InkToolbar
-          mode={currentSession.mode}
-          inkSettings={inkSettings}
-          showInkOverlay={showInkOverlay}
-          passageStrokeCount={currentCanvas.passageStrokes.length}
-          onChangeSettings={setInkSettings}
-          onToggleShowInk={() => setShowInkOverlay((v) => !v)}
-          onUndoPassage={handleUndoPassageStroke}
-          onClearPassage={handleClearPassageStrokes}
-        />
+        {/* 태블릿 스타일러스(Apple Pencil / S Pen) & PC 필기 툴바 (실전 풀이 화면 전용) */}
+        {activeView === 'workspace' && (
+          <InkToolbar
+            mode={currentSession.mode}
+            inkSettings={inkSettings}
+            showInkOverlay={showInkOverlay}
+            passageStrokeCount={currentCanvas.passageStrokes.length}
+            onChangeSettings={setInkSettings}
+            onToggleShowInk={() => setShowInkOverlay((v) => !v)}
+            onUndoPassage={handleUndoPassageStroke}
+            onClearPassage={handleClearPassageStrokes}
+          />
+        )}
 
         {statusNotice && (
           <div
@@ -665,8 +871,34 @@ export default function App() {
         )}
       </div>
 
-      {/* 메인 태블릿 가로 2단 분할 워크스페이스 (좌측 자료 58% / 우측 선지·계산패드 42%) */}
-      <main className="safe-x safe-bottom mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 pt-3 md:h-[calc(100dvh-108px)] md:flex-row md:overflow-hidden">
+      {/* 화면 분기: 약점 진단 대시보드 vs 태블릿 2단 분할 실전 워크스페이스 */}
+      {activeView === 'dashboard' ? (
+        <main className="flex-1 overflow-y-auto">
+          <Suspense
+            fallback={
+              <div className="flex h-64 items-center justify-center text-sm font-semibold text-slate-500">
+                약점 진단 대시보드 불러오는 중...
+              </div>
+            }
+          >
+            <WeaknessDashboard
+              questions={questions}
+              summary={weaknessSummary}
+              bookmarks={bookmarks}
+              apiSource={apiSource}
+              isLoading={isDashboardLoading}
+              onRefresh={() => void refreshDashboardData()}
+              onOpenQuestion={handleOpenQuestionFromDashboard}
+              onAddBookmark={(q, memo) => void handleAddBookmark(q, memo)}
+              onAdvanceReview={(qId, remembered) =>
+                void handleAdvanceBookmarkReview(qId, remembered)
+              }
+              onDeleteBookmark={(qId) => void handleDeleteBookmark(qId)}
+            />
+          </Suspense>
+        </main>
+      ) : (
+        <main className="safe-x safe-bottom mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 pt-3 md:h-[calc(100dvh-108px)] md:flex-row md:overflow-hidden">
         {/* 좌측 패널 (58%): 발문, 보고서/보기, 통계표/그래프 + 문서 고정 Canvas 오버레이 */}
         <section
           aria-label="문항 지문 및 자료 영역"
@@ -846,7 +1078,8 @@ export default function App() {
             }
           />
         </aside>
-      </main>
+        </main>
+      )}
     </div>
   );
 }
