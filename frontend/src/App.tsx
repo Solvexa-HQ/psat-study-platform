@@ -18,6 +18,7 @@ import {
   ChevronRight,
   Clock,
   Eraser,
+  ListFilter,
   Pause,
   Play,
   RotateCcw,
@@ -37,6 +38,7 @@ import { ChartViewer } from './components/ChartViewer';
 import { ChoicePanel } from './components/ChoicePanel';
 import { InkCanvasLayer } from './components/InkCanvasLayer';
 import { InkToolbar } from './components/InkToolbar';
+import { QuestionBankDrawer } from './components/QuestionBankDrawer';
 import { ScratchpadPanel } from './components/ScratchpadPanel';
 import { StatisticalTable } from './components/StatisticalTable';
 import { QUESTION_ANSWERS, SEED_QUESTIONS } from './data/seedQuestions';
@@ -99,6 +101,24 @@ function loadJsonStorage<T>(key: string, fallback: T): T {
   }
 }
 
+const EXAM_SORT_PRIORITY: Record<string, number> = {
+  '7급': 0,
+  '5급': 1,
+  민경채: 2,
+};
+
+/** 최신 연도(2026 -> 2025 -> 2024 -> 2023) 및 7급 우선 정렬 */
+function sortQuestionsForDisplay(list: Question[]): Question[] {
+  return [...list].sort((a, b) => {
+    if (b.examYear !== a.examYear) return b.examYear - a.examYear;
+    const examDiff =
+      (EXAM_SORT_PRIORITY[a.examType] ?? 9) -
+      (EXAM_SORT_PRIORITY[b.examType] ?? 9);
+    if (examDiff !== 0) return examDiff;
+    return a.questionNum - b.questionNum;
+  });
+}
+
 function formatTimer(totalSec: number): string {
   const m = Math.floor(totalSec / 60);
   const s = totalSec % 60;
@@ -109,7 +129,10 @@ export default function App() {
   const [activeView, setActiveView] = useState<'workspace' | 'dashboard'>(
     'workspace',
   );
-  const [questions, setQuestions] = useState<Question[]>(SEED_QUESTIONS);
+  const [isBankOpen, setIsBankOpen] = useState(false);
+  const [questions, setQuestions] = useState<Question[]>(() =>
+    sortQuestionsForDisplay(SEED_QUESTIONS),
+  );
   const [apiSource, setApiSource] = useState<ApiSource>('local');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
@@ -140,12 +163,12 @@ export default function App() {
   // 좌측 지문·표 스크롤 내부 컨텐츠 래퍼 (Canvas를 뷰포트가 아닌 문서에 고정)
   const passageHostRef = useRef<HTMLDivElement | null>(null);
 
-  // 초기 마운트 시 Spring Boot 백엔드 연동 시도 (미설정·오프라인 시 로컬 6문항 즉시 유지)
+  // 초기 마운트 시 Spring Boot 백엔드 연동 시도 (미설정·오프라인 시 로컬 16문항 즉시 유지)
   useEffect(() => {
     let active = true;
     fetchQuestionsWithFallback().then((res) => {
       if (!active) return;
-      setQuestions(res.questions);
+      setQuestions(sortQuestionsForDisplay(res.questions));
       setApiSource(res.source);
     });
     fetchBookmarksWithFallback(loadJsonStorage(BOOKMARK_STORAGE_KEY, [])).then(
@@ -581,6 +604,26 @@ export default function App() {
     (b) => b.questionId === currentQuestion.id,
   );
 
+  // 상단 <select> 드롭다운도 연도·종류별 <optgroup>으로 묶어 표시
+  const dropdownGroups = useMemo(() => {
+    const groups: {
+      label: string;
+      items: { q: Question; idx: number }[];
+    }[] = [];
+    const map = new Map<string, { q: Question; idx: number }[]>();
+    questions.forEach((q, idx) => {
+      const label = `${q.examYear}년 · ${q.examType}`;
+      let list = map.get(label);
+      if (!list) {
+        list = [];
+        map.set(label, list);
+        groups.push({ label, items: list });
+      }
+      list.push({ q, idx });
+    });
+    return groups;
+  }, [questions]);
+
   const hasHighlights =
     currentSession.highlightedRows.length > 0 ||
     currentSession.highlightedCols.length > 0;
@@ -671,6 +714,15 @@ export default function App() {
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
+                    onClick={() => setIsBankOpen(true)}
+                    className="touch-target inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  >
+                    <ListFilter className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>문항 목록 ({questions.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => handleMoveQuestion(currentIdx - 1)}
                     disabled={currentIdx === 0}
                     aria-label="이전 문항"
@@ -688,26 +740,33 @@ export default function App() {
                     onChange={(e) => handleMoveQuestion(Number(e.target.value))}
                     className="touch-target rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 sm:text-sm"
                   >
-                    {questions.map((q, idx) => {
-                      const s = sessions[q.id];
-                      let statusMark = '';
-                      if (s?.mode === 'review') {
-                        const expected =
-                          s.gradedAnswer?.correctChoice ??
-                          QUESTION_ANSWERS[q.id]?.correctChoice;
-                        statusMark =
-                          expected && s.selectedChoice === expected
-                            ? ' [정답]'
-                            : ' [오답]';
-                      }
-                      return (
-                        <option key={q.id} value={idx}>
-                          {q.examYear} {q.examType} #
-                          {String(q.questionNum).padStart(2, '0')} (
-                          {MATERIAL_TYPE_LABELS[q.materialType]}){statusMark}
-                        </option>
-                      );
-                    })}
+                    {dropdownGroups.map((group) => (
+                      <optgroup
+                        key={group.label}
+                        label={`${group.label} (${group.items.length}문항)`}
+                      >
+                        {group.items.map(({ q, idx }) => {
+                          const s = sessions[q.id];
+                          let statusMark = '';
+                          if (s?.mode === 'review') {
+                            const expected =
+                              s.gradedAnswer?.correctChoice ??
+                              QUESTION_ANSWERS[q.id]?.correctChoice;
+                            statusMark =
+                              expected && s.selectedChoice === expected
+                                ? ' [정답]'
+                                : ' [오답]';
+                          }
+                          return (
+                            <option key={q.id} value={idx}>
+                              {q.examYear} {q.examType} #
+                              {String(q.questionNum).padStart(2, '0')} (
+                              {MATERIAL_TYPE_LABELS[q.materialType]}){statusMark}
+                            </option>
+                          );
+                        })}
+                      </optgroup>
+                    ))}
                   </select>
 
                   <button
@@ -1080,6 +1139,17 @@ export default function App() {
         </aside>
         </main>
       )}
+
+      {/* 연도별·시험 종류별·자료 유형별 기출 문항 탐색 드로어 */}
+      <QuestionBankDrawer
+        isOpen={isBankOpen}
+        questions={questions}
+        currentQuestionId={currentQuestion.id}
+        sessions={sessions}
+        bookmarks={bookmarks}
+        onClose={() => setIsBankOpen(false)}
+        onSelectQuestion={handleOpenQuestionFromDashboard}
+      />
     </div>
   );
 }

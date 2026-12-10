@@ -72,9 +72,10 @@ psat-study-platform/
 │   └── src/
 │       ├── api/psatApi.ts           # Spring Boot API 클라이언트 + 6초 타임아웃/오프라인 폴백
 │       ├── types/psat.ts            # JSONB 통계표 · 그래프 · 정규화 필기 스트로크 · 행동 로그 타입
-│       ├── data/seedQuestions.ts    # 대표 기출 6문항 시드 + 분리된 정답·해설(QUESTION_ANSWERS)
+│       ├── data/seedQuestions.ts    # 기출 16문항 시드(2026·2025 7급 중심) + 분리된 정답·해설
 │       ├── utils/inkRenderer.ts     # perfect-freehand 베지어 렌더링 · 형광펜 multiply · 지우개 히트테스트
 │       ├── components/
+│       │   ├── QuestionBankDrawer.tsx # 연도별·시험 종류별·자료 유형별 필터 및 그룹화 탐색기
 │       │   ├── InkCanvasLayer.tsx   # PointerEvent 펜/손가락 자동 분리 · 120Hz getCoalescedEvents 엔진
 │       │   ├── InkToolbar.tsx       # 펜 자동/직접 필기 토글 · 색상 3종 · 형광펜 · 지우개 · 되돌리기
 │       │   ├── StatisticalTable.tsx # 다단 병합 헤더 · 행/열 하이라이트 · 수치 복사/비교
@@ -94,7 +95,7 @@ psat-study-platform/
 │       └── repository/PsatRepository.java # PostgreSQL JSONB 네이티브 쿼리 & 수직 분할 저장
 ├── supabase/                        # PostgreSQL (Supabase Project #2) 스키마 & 시드
 │   ├── schema.sql                   # 1NF~3NF 정규화 DDL · question_answers RLS 차단 · solve_canvases 분리
-│   └── seed_questions.sql           # 대표 기출 6문항 및 계산 유형 태그 Idempotent Upsert
+│   └── seed_questions.sql           # 2026·2025 7급 포함 16문항 및 계산 유형 태그 Idempotent Upsert
 ├── deploy/                          # 공유 EC2 Nginx 가상 호스트 라우팅 예시
 │   └── nginx-psat.conf.example
 ├── .github/workflows/
