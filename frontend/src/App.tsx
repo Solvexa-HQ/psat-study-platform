@@ -1,0 +1,601 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  BookOpenCheck,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Eraser,
+  Pause,
+  Play,
+  RotateCcw,
+} from 'lucide-react';
+import { ChartViewer } from './components/ChartViewer';
+import { ChoicePanel } from './components/ChoicePanel';
+import { ScratchpadPanel } from './components/ScratchpadPanel';
+import { StatisticalTable } from './components/StatisticalTable';
+import { QUESTION_ANSWERS, SEED_QUESTIONS } from './data/seedQuestions';
+import {
+  CALC_TYPE_LABELS,
+  MATERIAL_TYPE_LABELS,
+  type ExtractedValue,
+  type QuestionSessionState,
+} from './types/psat';
+
+const TARGET_TIME_SEC = 150; // PSAT 자료해석 문항당 목표 시간: 2분 30초
+const STORAGE_KEY = 'solvexa_psat_sessions_v1';
+
+function createInitialSession(): QuestionSessionState {
+  return {
+    mode: 'practice',
+    elapsedSec: 0,
+    selectedChoice: null,
+    choiceMarks: {},
+    choiceEvents: [],
+    highlightedRows: [],
+    highlightedCols: [],
+    copiedValues: [],
+    scratchpadNote: '',
+    comparePair: [null, null],
+    submittedAtSec: null,
+  };
+}
+
+function loadSavedSessions(): Record<number, QuestionSessionState> {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<number, QuestionSessionState>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function formatTimer(totalSec: number): string {
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export default function App() {
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [sessions, setSessions] = useState<Record<number, QuestionSessionState>>(
+    () => loadSavedSessions(),
+  );
+  const [isTimerPaused, setIsTimerPaused] = useState(false);
+
+  const currentQuestion = SEED_QUESTIONS[currentIdx];
+  const currentSession = useMemo(
+    () => sessions[currentQuestion.id] ?? createInitialSession(),
+    [sessions, currentQuestion.id],
+  );
+
+  // 세션 변경 시 localStorage 동기화
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+    } catch {
+      // 프라이빗 브라우징 등 저장 공간 제한 시 조용히 무시
+    }
+  }, [sessions]);
+
+  const updateCurrentSession = useCallback(
+    (updater: (prev: QuestionSessionState) => QuestionSessionState) => {
+      const qId = currentQuestion.id;
+      setSessions((prevMap) => {
+        const prev = prevMap[qId] ?? createInitialSession();
+        return {
+          ...prevMap,
+          [qId]: updater(prev),
+        };
+      });
+    },
+    [currentQuestion.id],
+  );
+
+  // 실전 모드일 때만 문항별 1초 타이머 동작
+  useEffect(() => {
+    if (currentSession.mode !== 'practice' || isTimerPaused) {
+      return;
+    }
+    const timerId = window.setInterval(() => {
+      updateCurrentSession((prev) =>
+        prev.mode === 'practice'
+          ? { ...prev, elapsedSec: prev.elapsedSec + 1 }
+          : prev,
+      );
+    }, 1000);
+    return () => window.clearInterval(timerId);
+  }, [currentSession.mode, isTimerPaused, updateCurrentSession]);
+
+  const isOverTime = currentSession.elapsedSec > TARGET_TIME_SEC;
+
+  // 채점 완료된 문항 수 및 정답 수 집계
+  const progressSummary = useMemo(() => {
+    let graded = 0;
+    let correct = 0;
+    SEED_QUESTIONS.forEach((q) => {
+      const s = sessions[q.id];
+      if (s?.mode === 'review') {
+        graded += 1;
+        if (s.selectedChoice === QUESTION_ANSWERS[q.id]?.correctChoice) {
+          correct += 1;
+        }
+      }
+    });
+    return { graded, correct, total: SEED_QUESTIONS.length };
+  }, [sessions]);
+
+  const handleMoveQuestion = (nextIdx: number) => {
+    if (nextIdx < 0 || nextIdx >= SEED_QUESTIONS.length) return;
+    setCurrentIdx(nextIdx);
+    setIsTimerPaused(false);
+  };
+
+  const handleToggleRow = (rowIndex: number) => {
+    updateCurrentSession((prev) => {
+      const exists = prev.highlightedRows.includes(rowIndex);
+      return {
+        ...prev,
+        highlightedRows: exists
+          ? prev.highlightedRows.filter((r) => r !== rowIndex)
+          : [...prev.highlightedRows, rowIndex],
+      };
+    });
+  };
+
+  const handleToggleCol = (colIndex: number) => {
+    updateCurrentSession((prev) => {
+      const exists = prev.highlightedCols.includes(colIndex);
+      return {
+        ...prev,
+        highlightedCols: exists
+          ? prev.highlightedCols.filter((c) => c !== colIndex)
+          : [...prev.highlightedCols, colIndex],
+      };
+    });
+  };
+
+  const handleClearHighlights = () => {
+    updateCurrentSession((prev) => ({
+      ...prev,
+      highlightedRows: [],
+      highlightedCols: [],
+    }));
+  };
+
+  // 표/그래프 수치 셀 클릭 처리 (실전 모드: 스크래치패드 복사 / 복습 모드: A·B 비교 슬롯 채우기)
+  const handleSelectValue = (item: ExtractedValue) => {
+    updateCurrentSession((prev) => {
+      if (prev.mode === 'practice') {
+        const alreadyCopied = prev.copiedValues.some((v) => v.id === item.id);
+        const nextCopied = alreadyCopied
+          ? prev.copiedValues
+          : [...prev.copiedValues.slice(-7), item];
+        return {
+          ...prev,
+          copiedValues: nextCopied,
+        };
+      }
+
+      // 복습 모드: A -> B 순서로 채우고, 둘 다 차 있으면 새 값으로 B 교체(기존 B는 A로 승격)
+      const [a, b] = prev.comparePair;
+      if (a?.id === item.id) {
+        return { ...prev, comparePair: [null, b] };
+      }
+      if (b?.id === item.id) {
+        return { ...prev, comparePair: [a, null] };
+      }
+      if (!a) {
+        return { ...prev, comparePair: [item, b] };
+      }
+      if (!b) {
+        return { ...prev, comparePair: [a, item] };
+      }
+      return { ...prev, comparePair: [b, item] };
+    });
+  };
+
+  const handleSelectChoice = (choice: 1 | 2 | 3 | 4 | 5) => {
+    updateCurrentSession((prev) => {
+      if (prev.mode !== 'practice') return prev;
+      if (prev.selectedChoice === choice) return prev;
+      return {
+        ...prev,
+        selectedChoice: choice,
+        choiceEvents: [
+          ...prev.choiceEvents,
+          { choice, atSec: prev.elapsedSec },
+        ],
+      };
+    });
+  };
+
+  const handleToggleMark = (
+    choice: 1 | 2 | 3 | 4 | 5,
+    mark: 'O' | 'X' | '?',
+  ) => {
+    updateCurrentSession((prev) => {
+      if (prev.mode !== 'practice') return prev;
+      const current = prev.choiceMarks[choice] ?? null;
+      return {
+        ...prev,
+        choiceMarks: {
+          ...prev.choiceMarks,
+          [choice]: current === mark ? null : mark,
+        },
+      };
+    });
+  };
+
+  const handleInsertValueToNote = (val: ExtractedValue) => {
+    updateCurrentSession((prev) => {
+      const prefix =
+        prev.scratchpadNote.length > 0 &&
+        !prev.scratchpadNote.endsWith('\n') &&
+        !prev.scratchpadNote.endsWith(' ')
+          ? ' '
+          : '';
+      return {
+        ...prev,
+        scratchpadNote: `${prev.scratchpadNote}${prefix}${val.display}`,
+      };
+    });
+  };
+
+  const handleRemoveCopiedValue = (id: string) => {
+    updateCurrentSession((prev) => ({
+      ...prev,
+      copiedValues: prev.copiedValues.filter((v) => v.id !== id),
+    }));
+  };
+
+  const handleSubmitGrade = () => {
+    setIsTimerPaused(false);
+    updateCurrentSession((prev) => ({
+      ...prev,
+      mode: 'review',
+      submittedAtSec: prev.elapsedSec,
+    }));
+  };
+
+  const handleResetQuestion = () => {
+    setIsTimerPaused(false);
+    updateCurrentSession(() => createInitialSession());
+  };
+
+  const hasHighlights =
+    currentSession.highlightedRows.length > 0 ||
+    currentSession.highlightedCols.length > 0;
+
+  // 채점 후 복습 모드 진입 시에만 정답·해설 조회 (실전 모드에서는 null 유지)
+  const revealedAnswer =
+    currentSession.mode === 'review'
+      ? (QUESTION_ANSWERS[currentQuestion.id] ?? null)
+      : null;
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-slate-100 text-slate-900">
+      {/* 상단 고정 네비게이션 및 문항 타이머 바 */}
+      <header className="safe-top safe-x sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+        <div className="mx-auto flex flex-wrap items-center justify-between gap-2 py-2">
+          {/* 좌측: 브랜드 + 기출 문항 선택기 */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 pr-1">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-xs font-extrabold text-white">
+                PS
+              </span>
+              <div className="hidden sm:block">
+                <h1 className="text-sm leading-tight font-extrabold tracking-tight text-slate-900">
+                  Solvexa PSAT
+                </h1>
+                <p className="text-[11px] leading-tight text-slate-500">
+                  자료해석 실전 워크스페이스 · {progressSummary.correct}/
+                  {progressSummary.total} 정답
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleMoveQuestion(currentIdx - 1)}
+                disabled={currentIdx === 0}
+                aria-label="이전 문항"
+                className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <label htmlFor="question-select" className="sr-only">
+                기출 문항 선택
+              </label>
+              <select
+                id="question-select"
+                value={currentIdx}
+                onChange={(e) => handleMoveQuestion(Number(e.target.value))}
+                className="touch-target rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 sm:text-sm"
+              >
+                {SEED_QUESTIONS.map((q, idx) => {
+                  const s = sessions[q.id];
+                  let statusMark = '';
+                  if (s?.mode === 'review') {
+                    statusMark =
+                      s.selectedChoice === QUESTION_ANSWERS[q.id]?.correctChoice
+                        ? ' [정답]'
+                        : ' [오답]';
+                  }
+                  return (
+                    <option key={q.id} value={idx}>
+                      {q.examYear} {q.examType} #{String(q.questionNum).padStart(2, '0')}{' '}
+                      ({MATERIAL_TYPE_LABELS[q.materialType]}){statusMark}
+                    </option>
+                  );
+                })}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => handleMoveQuestion(currentIdx + 1)}
+                disabled={currentIdx === SEED_QUESTIONS.length - 1}
+                aria-label="다음 문항"
+                className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          {/* 우측: 모드 배지 + 2분 30초 목표 타이머 + 채점/초기화 버튼 */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={[
+                'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold',
+                currentSession.mode === 'practice'
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-indigo-100 text-indigo-800',
+              ].join(' ')}
+            >
+              {currentSession.mode === 'practice' ? '실전 모드' : '복습 모드'}
+            </span>
+
+            {/* 문항별 타이머 (2분 30초 초과 시 경고 스타일) */}
+            <div
+              role="timer"
+              aria-live="off"
+              className={[
+                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-bold tabular-nums transition-colors',
+                isOverTime
+                  ? 'border-rose-300 bg-rose-50 text-rose-700'
+                  : 'border-slate-200 bg-slate-50 text-slate-800',
+              ].join(' ')}
+            >
+              {isOverTime ? (
+                <AlertTriangle
+                  className="h-4 w-4 text-rose-600"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Clock className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              )}
+              <span>{formatTimer(currentSession.elapsedSec)}</span>
+              <span className="text-[11px] font-medium opacity-70">/ 02:30</span>
+
+              {currentSession.mode === 'practice' && (
+                <button
+                  type="button"
+                  onClick={() => setIsTimerPaused((p) => !p)}
+                  aria-label={isTimerPaused ? '타이머 재개' : '타이머 일시정지'}
+                  className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  {isTimerPaused ? (
+                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleResetQuestion}
+              aria-label="현재 문항 초기화"
+              title="현재 문항 풀이 기록 초기화"
+              className="touch-target inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">다시 풀기</span>
+            </button>
+
+            {currentSession.mode === 'practice' ? (
+              <button
+                type="button"
+                onClick={handleSubmitGrade}
+                className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
+              >
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                채점 및 복습
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  handleMoveQuestion(
+                    currentIdx < SEED_QUESTIONS.length - 1 ? currentIdx + 1 : 0,
+                  )
+                }
+                className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
+              >
+                <BookOpenCheck className="h-4 w-4" aria-hidden="true" />
+                {currentIdx < SEED_QUESTIONS.length - 1
+                  ? '다음 문항 풀기'
+                  : '1번 문항으로'}
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* 메인 태블릿 가로 2단 분할 워크스페이스 (좌측 자료 58% / 우측 선지·계산패드 42%) */}
+      <main className="safe-x safe-bottom mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 pt-3 md:h-[calc(100dvh-64px)] md:flex-row md:overflow-hidden">
+        {/* 좌측 패널 (58%): 발문, 보고서/보기, 통계표/그래프 */}
+        <section
+          aria-label="문항 지문 및 자료 영역"
+          data-canvas-layer="passage-phase2-ready"
+          className="flex flex-col gap-3 md:w-[58%] md:overflow-y-auto md:pr-1"
+        >
+          {/* 문항 메타데이터 및 발문 카드 */}
+          <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
+                  {currentQuestion.examYear} {currentQuestion.examType} #
+                  {String(currentQuestion.questionNum).padStart(2, '0')}
+                </span>
+                <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                  {MATERIAL_TYPE_LABELS[currentQuestion.materialType]}
+                </span>
+                {currentQuestion.calcTypes.map((code) => (
+                  <span
+                    key={code}
+                    className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+                  >
+                    #{CALC_TYPE_LABELS[code]}
+                  </span>
+                ))}
+              </div>
+
+              {hasHighlights && (
+                <button
+                  type="button"
+                  onClick={handleClearHighlights}
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                >
+                  <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
+                  하이라이트 지우기
+                </button>
+              )}
+            </div>
+
+            <p className="text-base leading-relaxed font-semibold text-slate-900 break-keep">
+              {currentQuestion.prompt}
+            </p>
+
+            {/* 현재 모드에 맞춘 인터랙션 안내 */}
+            <p className="mt-2 text-xs text-slate-500">
+              {currentSession.mode === 'practice'
+                ? '팁: 표의 행·열 제목을 탭하면 강조 표시되고, 수치를 탭하면 우측 어림산 스크래치패드로 복사됩니다.'
+                : '복습 팁: 표나 그래프에서 수치 2개를 차례로 탭하면 우측 어림산 검증기에서 정확한 증감률(%)과 비중을 비교합니다.'}
+            </p>
+          </article>
+
+          {/* 보고서 / <보기> 블록 (XSS 방지를 위해 순수 텍스트 노드로 렌더링) */}
+          {currentQuestion.reportBlocks &&
+            currentQuestion.reportBlocks.length > 0 && (
+              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                {currentQuestion.reportTitle && (
+                  <h2 className="mb-2 text-sm font-bold text-slate-900">
+                    {currentQuestion.reportTitle}
+                  </h2>
+                )}
+                <ul className="space-y-1.5 text-sm leading-relaxed text-slate-800">
+                  {currentQuestion.reportBlocks.map((block, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      {block.label && (
+                        <span className="shrink-0 font-bold text-indigo-700">
+                          {block.label}
+                        </span>
+                      )}
+                      <span className="break-keep">{block.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            )}
+
+          {/* 통계표 렌더링 */}
+          {currentQuestion.tableData && (
+            <StatisticalTable
+              tableData={currentQuestion.tableData}
+              mode={currentSession.mode}
+              highlightedRows={currentSession.highlightedRows}
+              highlightedCols={currentSession.highlightedCols}
+              comparePair={currentSession.comparePair}
+              onToggleRow={handleToggleRow}
+              onToggleCol={handleToggleCol}
+              onSelectValue={handleSelectValue}
+            />
+          )}
+
+          {/* 그래프 렌더링 */}
+          {currentQuestion.chartData && (
+            <ChartViewer
+              chartData={currentQuestion.chartData}
+              mode={currentSession.mode}
+              comparePair={currentSession.comparePair}
+              onSelectValue={handleSelectValue}
+            />
+          )}
+        </section>
+
+        {/* 우측 패널 (42%): 선지 ①~⑤ + 어림산 스크래치패드 / 복습 검증기 */}
+        <aside
+          aria-label="선지 및 계산 도구 영역"
+          className="flex flex-col gap-3 md:w-[42%] md:overflow-y-auto md:pl-1"
+        >
+          <ChoicePanel
+            choices={currentQuestion.choices}
+            mode={currentSession.mode}
+            selectedChoice={currentSession.selectedChoice}
+            correctChoice={revealedAnswer?.correctChoice ?? null}
+            choiceMarks={currentSession.choiceMarks}
+            onSelectChoice={handleSelectChoice}
+            onToggleMark={handleToggleMark}
+          />
+
+          <ScratchpadPanel
+            mode={currentSession.mode}
+            elapsedSec={currentSession.elapsedSec}
+            targetSec={TARGET_TIME_SEC}
+            selectedChoice={currentSession.selectedChoice}
+            choiceEvents={currentSession.choiceEvents}
+            copiedValues={currentSession.copiedValues}
+            scratchpadNote={currentSession.scratchpadNote}
+            comparePair={currentSession.comparePair}
+            answer={revealedAnswer}
+            onChangeNote={(note) =>
+              updateCurrentSession((prev) => ({
+                ...prev,
+                scratchpadNote: note,
+              }))
+            }
+            onInsertValueToNote={handleInsertValueToNote}
+            onRemoveCopiedValue={handleRemoveCopiedValue}
+            onClearScratchpad={() =>
+              updateCurrentSession((prev) => ({
+                ...prev,
+                copiedValues: [],
+                scratchpadNote: '',
+              }))
+            }
+            onSwapCompare={() =>
+              updateCurrentSession((prev) => ({
+                ...prev,
+                comparePair: [prev.comparePair[1], prev.comparePair[0]],
+              }))
+            }
+            onClearCompare={() =>
+              updateCurrentSession((prev) => ({
+                ...prev,
+                comparePair: [null, null],
+              }))
+            }
+          />
+        </aside>
+      </main>
+    </div>
+  );
+}

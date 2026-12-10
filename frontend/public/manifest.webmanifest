@@ -1,0 +1,11 @@
+{
+  "name": "Solvexa PSAT 자료해석 실전 워크스페이스",
+  "short_name": "Solvexa PSAT",
+  "description": "태블릿 최적화 PSAT 자료해석 실전 풀이 · 통계표 하이라이트 · 어림산 검증 플랫폼",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "lang": "ko"
+}

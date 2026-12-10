@@ -60,9 +60,33 @@ flowchart TD
 
 ---
 
-## 3. 레포지토리 설계 문서 (`docs/`)
+## 3. 레포지토리 구조 및 설계 문서 (`docs/`)
 
-현재 **기획 및 아키텍처 설계 완료(v0.1)** 단계이며, 각 영역별 상세 명세는 아래 문서에 정리되어 있습니다.
+현재 **Phase 1 프론트엔드 코어 MVP 구현 완료(`v0.2`)** 단계이며, 로컬에서 즉시 실행해 태블릿 2단 분할 워크스페이스와 6개 대표 기출 문항을 체험할 수 있습니다.
+
+```text
+psat-study-platform/
+├── frontend/                     # React (TypeScript) + Vite + Tailwind CSS v4 (PWA)
+│   ├── public/manifest.webmanifest
+│   └── src/
+│       ├── types/psat.ts         # JSONB 통계표 · 그래프 · 수직 분할 정답/행동 로그 타입
+│       ├── data/seedQuestions.ts # 대표 기출 6문항 시드 + 분리된 정답·해설(QUESTION_ANSWERS)
+│       ├── components/
+│       │   ├── StatisticalTable.tsx # 다단 병합 헤더 · 행/열 하이라이트 · 수치 복사/비교
+│       │   ├── ChartViewer.tsx      # 반응형 SVG 그래프 · 터치 포인트 수치 추출
+│       │   ├── ChoicePanel.tsx      # 선지 ①~⑤ 선택 · O/X/? 소거법 토글
+│       │   └── ScratchpadPanel.tsx  # 실전 스크래치패드 · 복습 어림산 검증기 & 해설
+│       └── App.tsx               # 태블릿 가로 58:42 2단 분할 · 2분 30초 경고 타이머
+└── docs/                         # 아키텍처 및 상세 설계 문서
+```
+
+### 로컬 실행 방법 (Quick Start)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
 | 문서 링크 | 수록 내용 상세 |
 | :--- | :--- |
@@ -75,8 +99,8 @@ flowchart TD
 
 ## 4. 단계별 개발 로드맵 요약
 
-- **Phase 0 (완료)**: 기획 검토, 태블릿 UX·정규화 DB·경량 Spring Boot EC2 인프라 아키텍처 문서화 (`v0.1`)
-- **Phase 1**: 대표 5~8문항(표형·그래프형·보고서형) JSONB 시드 구축 및 태블릿 2단 분할 코어 UI(행/열 하이라이트 + 선지 소거 + 2분 30초 타이머)
-- **Phase 2**: `PointerEvent` 기반 지문 위 직접 펜 필기 + 우측 계산 전용 스크래치패드 + 복습 모드 어림산 검증기 구현
-- **Phase 3**: 경량 Spring Boot 3 백엔드 + Supabase Project #2 연동 + GitHub Actions/GHCR → 공유 EC2 자동 배포
-- **Phase 4**: 카카오 OAuth 2.0 로그인 + 행동 로그 기반 약점 진단 Recharts 대시보드 + 에빙하우스 오답 복습 큐 완성
+- **Phase 0 (완료 · `v0.1`)**: 기획 검토, 태블릿 UX·정규화 DB·경량 Spring Boot EC2 인프라 아키텍처 문서화
+- **Phase 1 (완료 · `v0.2`)**: 대표 6문항(통계표형 3 · 보고서+표 결합형 2 · 그래프형 1) JSONB 시드 구축, 태블릿 58:42 2단 분할 UI(행/열 하이라이트 + 선지 O/X/? 소거 + 2분 30초 경고 타이머 + 실전 스크래치패드 + 복습 어림산 검증기) 구현
+- **Phase 2 (예정)**: `PointerEvent` (`pointerType === 'pen'` vs `'touch'`) 기반 지문·표 위 저지연 HTML5 Canvas 펜 필기 및 우측 자유 필기 스크래치패드 연동
+- **Phase 3 (예정)**: 경량 Spring Boot 3 백엔드 + Supabase Project #2 연동 + GitHub Actions/GHCR → 공유 EC2 자동 배포
+- **Phase 4 (예정)**: 카카오 OAuth 2.0 로그인 + 행동 로그 기반 약점 진단 Recharts 대시보드 + 에빙하우스 오답 복습 큐 완성
