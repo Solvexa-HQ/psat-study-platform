@@ -98,3 +98,22 @@ li {
   min-block-size: var(--target-size);
   min-inline-size: var(--target-size);
 }
+
+/* iOS Safari / 삼성 인터넷 펜 필기 간섭 차단 (길게 누르기·텍스트 선택·바운스 방지) */
+.ink-surface-active {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ink-surface-auto {
+  -webkit-touch-callout: none;
+}
+
+/* 계산 전용 필기 패드 격자 배경 (종이 시험지 여백 느낌) */
+.scratchpad-grid {
+  background-color: #ffffff;
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 20px 20px;
+}

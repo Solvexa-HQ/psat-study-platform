@@ -62,22 +62,25 @@ flowchart TD
 
 ## 3. 레포지토리 구조 및 설계 문서 (`docs/`)
 
-현재 **Phase 1 프론트엔드 코어 MVP 구현 완료(`v0.2`)** 단계이며, 로컬에서 즉시 실행해 태블릿 2단 분할 워크스페이스와 6개 대표 기출 문항을 체험할 수 있습니다.
+현재 **Phase 2 저지연 펜 필기 및 복습 필기 복원 구현 완료(`v0.3`)** 단계이며, 로컬에서 즉시 실행해 태블릿 2단 분할 워크스페이스, Apple Pencil/S Pen 팜 리젝션 필기, 6개 대표 기출 문항 및 어림산 검증기를 체험할 수 있습니다.
 
 ```text
 psat-study-platform/
-├── frontend/                     # React (TypeScript) + Vite + Tailwind CSS v4 (PWA)
+├── frontend/                        # React (TypeScript) + Vite + Tailwind CSS v4 (PWA)
 │   ├── public/manifest.webmanifest
 │   └── src/
-│       ├── types/psat.ts         # JSONB 통계표 · 그래프 · 수직 분할 정답/행동 로그 타입
-│       ├── data/seedQuestions.ts # 대표 기출 6문항 시드 + 분리된 정답·해설(QUESTION_ANSWERS)
+│       ├── types/psat.ts            # JSONB 통계표 · 그래프 · 정규화 필기 스트로크 · 행동 로그 타입
+│       ├── data/seedQuestions.ts    # 대표 기출 6문항 시드 + 분리된 정답·해설(QUESTION_ANSWERS)
+│       ├── utils/inkRenderer.ts     # perfect-freehand 베지어 렌더링 · 형광펜 multiply · 지우개 히트테스트
 │       ├── components/
+│       │   ├── InkCanvasLayer.tsx   # PointerEvent 펜/손가락 자동 분리 · 120Hz getCoalescedEvents 엔진
+│       │   ├── InkToolbar.tsx       # 펜 자동/직접 필기 토글 · 색상 3종 · 형광펜 · 지우개 · 되돌리기
 │       │   ├── StatisticalTable.tsx # 다단 병합 헤더 · 행/열 하이라이트 · 수치 복사/비교
 │       │   ├── ChartViewer.tsx      # 반응형 SVG 그래프 · 터치 포인트 수치 추출
 │       │   ├── ChoicePanel.tsx      # 선지 ①~⑤ 선택 · O/X/? 소거법 토글
-│       │   └── ScratchpadPanel.tsx  # 실전 스크래치패드 · 복습 어림산 검증기 & 해설
-│       └── App.tsx               # 태블릿 가로 58:42 2단 분할 · 2분 30초 경고 타이머
-└── docs/                         # 아키텍처 및 상세 설계 문서
+│       │   └── ScratchpadPanel.tsx  # 실전 자유 필기 계산 패드 · 복습 어림산 검증기 & 필기 복원
+│       └── App.tsx                  # 태블릿 가로 58:42 2단 분할 · 2분 30초 경고 타이머 · 수직 분할 저장
+└── docs/                            # 아키텍처 및 상세 설계 문서
 ```
 
 ### 로컬 실행 방법 (Quick Start)
@@ -100,7 +103,7 @@ npm run dev
 ## 4. 단계별 개발 로드맵 요약
 
 - **Phase 0 (완료 · `v0.1`)**: 기획 검토, 태블릿 UX·정규화 DB·경량 Spring Boot EC2 인프라 아키텍처 문서화
-- **Phase 1 (완료 · `v0.2`)**: 대표 6문항(통계표형 3 · 보고서+표 결합형 2 · 그래프형 1) JSONB 시드 구축, 태블릿 58:42 2단 분할 UI(행/열 하이라이트 + 선지 O/X/? 소거 + 2분 30초 경고 타이머 + 실전 스크래치패드 + 복습 어림산 검증기) 구현
-- **Phase 2 (예정)**: `PointerEvent` (`pointerType === 'pen'` vs `'touch'`) 기반 지문·표 위 저지연 HTML5 Canvas 펜 필기 및 우측 자유 필기 스크래치패드 연동
+- **Phase 1 (완료 · `v0.2`)**: 대표 6문항(통계표형 3 · 보고서+표 결합형 2 · 그래프형 1) JSONB 시드 구축, 태블릿 58:42 2단 분할 UI(행/열 하이라이트 + 선지 O/X/? 소거 + 2분 30초 경고 타이머 + 복습 어림산 검증기) 구현
+- **Phase 2 (완료 · `v0.3`)**: `PointerEvent` (`pointerType === 'pen'` vs `'touch'`) 팜 리젝션, `getCoalescedEvents()` + `perfect-freehand` 저지연 HTML5 Canvas 지문·표 오버레이, 우측 자유 필기 계산 패드 및 복습 모드 필기 복원 구현
 - **Phase 3 (예정)**: 경량 Spring Boot 3 백엔드 + Supabase Project #2 연동 + GitHub Actions/GHCR → 공유 EC2 자동 배포
 - **Phase 4 (예정)**: 카카오 OAuth 2.0 로그인 + 행동 로그 기반 약점 진단 Recharts 대시보드 + 에빙하우스 오답 복습 큐 완성

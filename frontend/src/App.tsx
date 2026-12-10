@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpenCheck,
@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { ChartViewer } from './components/ChartViewer';
 import { ChoicePanel } from './components/ChoicePanel';
+import { InkCanvasLayer } from './components/InkCanvasLayer';
+import { InkToolbar } from './components/InkToolbar';
 import { ScratchpadPanel } from './components/ScratchpadPanel';
 import { StatisticalTable } from './components/StatisticalTable';
 import { QUESTION_ANSWERS, SEED_QUESTIONS } from './data/seedQuestions';
@@ -20,11 +22,15 @@ import {
   CALC_TYPE_LABELS,
   MATERIAL_TYPE_LABELS,
   type ExtractedValue,
+  type InkSettings,
+  type InkStroke,
+  type QuestionCanvasState,
   type QuestionSessionState,
 } from './types/psat';
 
 const TARGET_TIME_SEC = 150; // PSAT 자료해석 문항당 목표 시간: 2분 30초
-const STORAGE_KEY = 'solvexa_psat_sessions_v1';
+const SESSION_STORAGE_KEY = 'solvexa_psat_sessions_v1';
+const CANVAS_STORAGE_KEY = 'solvexa_psat_canvases_v1';
 
 function createInitialSession(): QuestionSessionState {
   return {
@@ -42,14 +48,21 @@ function createInitialSession(): QuestionSessionState {
   };
 }
 
-function loadSavedSessions(): Record<number, QuestionSessionState> {
+function createInitialCanvas(): QuestionCanvasState {
+  return {
+    passageStrokes: [],
+    scratchpadStrokes: [],
+  };
+}
+
+function loadJsonStorage<T>(key: string, fallback: T): T {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<number, QuestionSessionState>;
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as T;
+    return parsed && typeof parsed === 'object' ? parsed : fallback;
   } catch {
-    return {};
+    return fallback;
   }
 }
 
@@ -62,30 +75,72 @@ function formatTimer(totalSec: number): string {
 export default function App() {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [sessions, setSessions] = useState<Record<number, QuestionSessionState>>(
-    () => loadSavedSessions(),
+    () => loadJsonStorage(SESSION_STORAGE_KEY, {}),
+  );
+  // 대용량 필기 스트로크는 세션 통계와 수직 분할하여 별도 키에 저장
+  const [canvases, setCanvases] = useState<Record<number, QuestionCanvasState>>(
+    () => loadJsonStorage(CANVAS_STORAGE_KEY, {}),
   );
   const [isTimerPaused, setIsTimerPaused] = useState(false);
+  const [showInkOverlay, setShowInkOverlay] = useState(true);
+  const [inkSettings, setInkSettings] = useState<InkSettings>({
+    tool: 'pen',
+    color: '#0f172a',
+    size: 4.2,
+    inputMode: 'auto',
+  });
+
+  // 좌측 지문·표 스크롤 내부 컨텐츠 래퍼 (Canvas를 뷰포트가 아닌 문서에 고정)
+  const passageHostRef = useRef<HTMLDivElement | null>(null);
 
   const currentQuestion = SEED_QUESTIONS[currentIdx];
   const currentSession = useMemo(
     () => sessions[currentQuestion.id] ?? createInitialSession(),
     [sessions, currentQuestion.id],
   );
+  const currentCanvas = useMemo(
+    () => canvases[currentQuestion.id] ?? createInitialCanvas(),
+    [canvases, currentQuestion.id],
+  );
 
-  // 세션 변경 시 localStorage 동기화
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+      window.localStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify(sessions),
+      );
     } catch {
       // 프라이빗 브라우징 등 저장 공간 제한 시 조용히 무시
     }
   }, [sessions]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CANVAS_STORAGE_KEY, JSON.stringify(canvases));
+    } catch {
+      // 용량 초과 시 조용히 무시
+    }
+  }, [canvases]);
 
   const updateCurrentSession = useCallback(
     (updater: (prev: QuestionSessionState) => QuestionSessionState) => {
       const qId = currentQuestion.id;
       setSessions((prevMap) => {
         const prev = prevMap[qId] ?? createInitialSession();
+        return {
+          ...prevMap,
+          [qId]: updater(prev),
+        };
+      });
+    },
+    [currentQuestion.id],
+  );
+
+  const updateCurrentCanvas = useCallback(
+    (updater: (prev: QuestionCanvasState) => QuestionCanvasState) => {
+      const qId = currentQuestion.id;
+      setCanvases((prevMap) => {
+        const prev = prevMap[qId] ?? createInitialCanvas();
         return {
           ...prevMap,
           [qId]: updater(prev),
@@ -180,7 +235,6 @@ export default function App() {
         };
       }
 
-      // 복습 모드: A -> B 순서로 채우고, 둘 다 차 있으면 새 값으로 B 교체(기존 B는 A로 승격)
       const [a, b] = prev.comparePair;
       if (a?.id === item.id) {
         return { ...prev, comparePair: [null, b] };
@@ -252,8 +306,88 @@ export default function App() {
     }));
   };
 
+  // 지문·통계표 오버레이 스트로크 추가/삭제/되돌리기
+  const handleAddPassageStroke = useCallback(
+    (stroke: InkStroke) => {
+      updateCurrentCanvas((prev) => ({
+        ...prev,
+        passageStrokes: [...prev.passageStrokes, stroke],
+      }));
+    },
+    [updateCurrentCanvas],
+  );
+
+  const handleErasePassageStrokes = useCallback(
+    (ids: string[]) => {
+      const idSet = new Set(ids);
+      updateCurrentCanvas((prev) => ({
+        ...prev,
+        passageStrokes: prev.passageStrokes.filter((s) => !idSet.has(s.id)),
+      }));
+    },
+    [updateCurrentCanvas],
+  );
+
+  const handleUndoPassageStroke = () => {
+    updateCurrentCanvas((prev) => ({
+      ...prev,
+      passageStrokes: prev.passageStrokes.slice(0, -1),
+    }));
+  };
+
+  const handleClearPassageStrokes = () => {
+    updateCurrentCanvas((prev) => ({
+      ...prev,
+      passageStrokes: [],
+    }));
+  };
+
+  // 스크래치패드 스트로크 추가/삭제/되돌리기
+  const handleAddScratchpadStroke = useCallback(
+    (stroke: InkStroke) => {
+      updateCurrentCanvas((prev) => ({
+        ...prev,
+        scratchpadStrokes: [...prev.scratchpadStrokes, stroke],
+      }));
+    },
+    [updateCurrentCanvas],
+  );
+
+  const handleEraseScratchpadStrokes = useCallback(
+    (ids: string[]) => {
+      const idSet = new Set(ids);
+      updateCurrentCanvas((prev) => ({
+        ...prev,
+        scratchpadStrokes: prev.scratchpadStrokes.filter(
+          (s) => !idSet.has(s.id),
+        ),
+      }));
+    },
+    [updateCurrentCanvas],
+  );
+
+  const handleUndoScratchpadStroke = () => {
+    updateCurrentCanvas((prev) => ({
+      ...prev,
+      scratchpadStrokes: prev.scratchpadStrokes.slice(0, -1),
+    }));
+  };
+
+  const handleClearScratchpadAll = () => {
+    updateCurrentSession((prev) => ({
+      ...prev,
+      copiedValues: [],
+      scratchpadNote: '',
+    }));
+    updateCurrentCanvas((prev) => ({
+      ...prev,
+      scratchpadStrokes: [],
+    }));
+  };
+
   const handleSubmitGrade = () => {
     setIsTimerPaused(false);
+    setShowInkOverlay(true);
     updateCurrentSession((prev) => ({
       ...prev,
       mode: 'review',
@@ -264,6 +398,7 @@ export default function App() {
   const handleResetQuestion = () => {
     setIsTimerPaused(false);
     updateCurrentSession(() => createInitialSession());
+    updateCurrentCanvas(() => createInitialCanvas());
   };
 
   const hasHighlights =
@@ -278,270 +413,316 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-100 text-slate-900">
-      {/* 상단 고정 네비게이션 및 문항 타이머 바 */}
-      <header className="safe-top safe-x sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex flex-wrap items-center justify-between gap-2 py-2">
-          {/* 좌측: 브랜드 + 기출 문항 선택기 */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2 pr-1">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-xs font-extrabold text-white">
-                PS
-              </span>
-              <div className="hidden sm:block">
-                <h1 className="text-sm leading-tight font-extrabold tracking-tight text-slate-900">
-                  Solvexa PSAT
-                </h1>
-                <p className="text-[11px] leading-tight text-slate-500">
-                  자료해석 실전 워크스페이스 · {progressSummary.correct}/
-                  {progressSummary.total} 정답
-                </p>
+      {/* 상단 고정 네비게이션 + 문항 타이머 + 펜 필기 툴바 */}
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs">
+        <header className="safe-top safe-x border-b border-slate-200">
+          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 py-2">
+            {/* 좌측: 브랜드 + 기출 문항 선택기 */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 pr-1">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-xs font-extrabold text-white">
+                  PS
+                </span>
+                <div className="hidden sm:block">
+                  <h1 className="text-sm leading-tight font-extrabold tracking-tight text-slate-900">
+                    Solvexa PSAT
+                  </h1>
+                  <p className="text-[11px] leading-tight text-slate-500">
+                    자료해석 실전 워크스페이스 · {progressSummary.correct}/
+                    {progressSummary.total} 정답
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleMoveQuestion(currentIdx - 1)}
+                  disabled={currentIdx === 0}
+                  aria-label="이전 문항"
+                  className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                <label htmlFor="question-select" className="sr-only">
+                  기출 문항 선택
+                </label>
+                <select
+                  id="question-select"
+                  value={currentIdx}
+                  onChange={(e) => handleMoveQuestion(Number(e.target.value))}
+                  className="touch-target rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 sm:text-sm"
+                >
+                  {SEED_QUESTIONS.map((q, idx) => {
+                    const s = sessions[q.id];
+                    let statusMark = '';
+                    if (s?.mode === 'review') {
+                      statusMark =
+                        s.selectedChoice ===
+                        QUESTION_ANSWERS[q.id]?.correctChoice
+                          ? ' [정답]'
+                          : ' [오답]';
+                    }
+                    return (
+                      <option key={q.id} value={idx}>
+                        {q.examYear} {q.examType} #
+                        {String(q.questionNum).padStart(2, '0')} (
+                        {MATERIAL_TYPE_LABELS[q.materialType]}){statusMark}
+                      </option>
+                    );
+                  })}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => handleMoveQuestion(currentIdx + 1)}
+                  disabled={currentIdx === SEED_QUESTIONS.length - 1}
+                  aria-label="다음 문항"
+                  className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            {/* 우측: 모드 배지 + 2분 30초 목표 타이머 + 채점/초기화 버튼 */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={[
+                  'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold',
+                  currentSession.mode === 'practice'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-indigo-100 text-indigo-800',
+                ].join(' ')}
+              >
+                {currentSession.mode === 'practice' ? '실전 모드' : '복습 모드'}
+              </span>
+
+              <div
+                role="timer"
+                aria-live="off"
+                className={[
+                  'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-bold tabular-nums transition-colors',
+                  isOverTime
+                    ? 'border-rose-300 bg-rose-50 text-rose-700'
+                    : 'border-slate-200 bg-slate-50 text-slate-800',
+                ].join(' ')}
+              >
+                {isOverTime ? (
+                  <AlertTriangle
+                    className="h-4 w-4 text-rose-600"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Clock className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                )}
+                <span>{formatTimer(currentSession.elapsedSec)}</span>
+                <span className="text-[11px] font-medium opacity-70">
+                  / 02:30
+                </span>
+
+                {currentSession.mode === 'practice' && (
+                  <button
+                    type="button"
+                    onClick={() => setIsTimerPaused((p) => !p)}
+                    aria-label={
+                      isTimerPaused ? '타이머 재개' : '타이머 일시정지'
+                    }
+                    className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  >
+                    {isTimerPaused ? (
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={() => handleMoveQuestion(currentIdx - 1)}
-                disabled={currentIdx === 0}
-                aria-label="이전 문항"
-                className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                onClick={handleResetQuestion}
+                aria-label="현재 문항 초기화"
+                title="현재 문항 풀이 기록 및 필기 초기화"
+                className="touch-target inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">다시 풀기</span>
               </button>
 
-              <label htmlFor="question-select" className="sr-only">
-                기출 문항 선택
-              </label>
-              <select
-                id="question-select"
-                value={currentIdx}
-                onChange={(e) => handleMoveQuestion(Number(e.target.value))}
-                className="touch-target rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 sm:text-sm"
-              >
-                {SEED_QUESTIONS.map((q, idx) => {
-                  const s = sessions[q.id];
-                  let statusMark = '';
-                  if (s?.mode === 'review') {
-                    statusMark =
-                      s.selectedChoice === QUESTION_ANSWERS[q.id]?.correctChoice
-                        ? ' [정답]'
-                        : ' [오답]';
-                  }
-                  return (
-                    <option key={q.id} value={idx}>
-                      {q.examYear} {q.examType} #{String(q.questionNum).padStart(2, '0')}{' '}
-                      ({MATERIAL_TYPE_LABELS[q.materialType]}){statusMark}
-                    </option>
-                  );
-                })}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => handleMoveQuestion(currentIdx + 1)}
-                disabled={currentIdx === SEED_QUESTIONS.length - 1}
-                aria-label="다음 문항"
-                className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          {/* 우측: 모드 배지 + 2분 30초 목표 타이머 + 채점/초기화 버튼 */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={[
-                'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold',
-                currentSession.mode === 'practice'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-indigo-100 text-indigo-800',
-              ].join(' ')}
-            >
-              {currentSession.mode === 'practice' ? '실전 모드' : '복습 모드'}
-            </span>
-
-            {/* 문항별 타이머 (2분 30초 초과 시 경고 스타일) */}
-            <div
-              role="timer"
-              aria-live="off"
-              className={[
-                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-bold tabular-nums transition-colors',
-                isOverTime
-                  ? 'border-rose-300 bg-rose-50 text-rose-700'
-                  : 'border-slate-200 bg-slate-50 text-slate-800',
-              ].join(' ')}
-            >
-              {isOverTime ? (
-                <AlertTriangle
-                  className="h-4 w-4 text-rose-600"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Clock className="h-4 w-4 text-slate-500" aria-hidden="true" />
-              )}
-              <span>{formatTimer(currentSession.elapsedSec)}</span>
-              <span className="text-[11px] font-medium opacity-70">/ 02:30</span>
-
-              {currentSession.mode === 'practice' && (
+              {currentSession.mode === 'practice' ? (
                 <button
                   type="button"
-                  onClick={() => setIsTimerPaused((p) => !p)}
-                  aria-label={isTimerPaused ? '타이머 재개' : '타이머 일시정지'}
-                  className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  onClick={handleSubmitGrade}
+                  className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
                 >
-                  {isTimerPaused ? (
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  채점 및 복습
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleMoveQuestion(
+                      currentIdx < SEED_QUESTIONS.length - 1
+                        ? currentIdx + 1
+                        : 0,
+                    )
+                  }
+                  className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
+                >
+                  <BookOpenCheck className="h-4 w-4" aria-hidden="true" />
+                  {currentIdx < SEED_QUESTIONS.length - 1
+                    ? '다음 문항 풀기'
+                    : '1번 문항으로'}
                 </button>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={handleResetQuestion}
-              aria-label="현재 문항 초기화"
-              title="현재 문항 풀이 기록 초기화"
-              className="touch-target inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">다시 풀기</span>
-            </button>
-
-            {currentSession.mode === 'practice' ? (
-              <button
-                type="button"
-                onClick={handleSubmitGrade}
-                className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
-              >
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                채점 및 복습
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  handleMoveQuestion(
-                    currentIdx < SEED_QUESTIONS.length - 1 ? currentIdx + 1 : 0,
-                  )
-                }
-                className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
-              >
-                <BookOpenCheck className="h-4 w-4" aria-hidden="true" />
-                {currentIdx < SEED_QUESTIONS.length - 1
-                  ? '다음 문항 풀기'
-                  : '1번 문항으로'}
-              </button>
-            )}
           </div>
-        </div>
-      </header>
+        </header>
+
+        {/* 태블릿 스타일러스(Apple Pencil / S Pen) & PC 필기 툴바 */}
+        <InkToolbar
+          mode={currentSession.mode}
+          inkSettings={inkSettings}
+          showInkOverlay={showInkOverlay}
+          passageStrokeCount={currentCanvas.passageStrokes.length}
+          onChangeSettings={setInkSettings}
+          onToggleShowInk={() => setShowInkOverlay((v) => !v)}
+          onUndoPassage={handleUndoPassageStroke}
+          onClearPassage={handleClearPassageStrokes}
+        />
+      </div>
 
       {/* 메인 태블릿 가로 2단 분할 워크스페이스 (좌측 자료 58% / 우측 선지·계산패드 42%) */}
-      <main className="safe-x safe-bottom mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 pt-3 md:h-[calc(100dvh-64px)] md:flex-row md:overflow-hidden">
-        {/* 좌측 패널 (58%): 발문, 보고서/보기, 통계표/그래프 */}
+      <main className="safe-x safe-bottom mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 pt-3 md:h-[calc(100dvh-108px)] md:flex-row md:overflow-hidden">
+        {/* 좌측 패널 (58%): 발문, 보고서/보기, 통계표/그래프 + 문서 고정 Canvas 오버레이 */}
         <section
           aria-label="문항 지문 및 자료 영역"
-          data-canvas-layer="passage-phase2-ready"
-          className="flex flex-col gap-3 md:w-[58%] md:overflow-y-auto md:pr-1"
+          className="md:w-[58%] md:overflow-y-auto md:pr-1"
         >
-          {/* 문항 메타데이터 및 발문 카드 */}
-          <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
-                  {currentQuestion.examYear} {currentQuestion.examType} #
-                  {String(currentQuestion.questionNum).padStart(2, '0')}
-                </span>
-                <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                  {MATERIAL_TYPE_LABELS[currentQuestion.materialType]}
-                </span>
-                {currentQuestion.calcTypes.map((code) => (
-                  <span
-                    key={code}
-                    className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
-                  >
-                    #{CALC_TYPE_LABELS[code]}
+          <div
+            ref={passageHostRef}
+            className={[
+              'relative flex flex-col gap-3 pb-4',
+              inkSettings.inputMode === 'draw' &&
+              currentSession.mode === 'practice'
+                ? 'ink-surface-active'
+                : 'ink-surface-auto',
+            ].join(' ')}
+          >
+            {/* 지문·표 스크롤 컨테이너에 고정되는 투명 HTML5 Canvas 필기 오버레이 */}
+            <InkCanvasLayer
+              variant="overlay"
+              hostRef={passageHostRef}
+              strokes={currentCanvas.passageStrokes}
+              inkSettings={inkSettings}
+              visible={showInkOverlay}
+              readOnly={currentSession.mode === 'review'}
+              ariaLabel="지문 및 통계표 위 펜 필기 오버레이"
+              onAddStroke={handleAddPassageStroke}
+              onEraseStrokeIds={handleErasePassageStrokes}
+            />
+
+            {/* 문항 메타데이터 및 발문 카드 */}
+            <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
+                    {currentQuestion.examYear} {currentQuestion.examType} #
+                    {String(currentQuestion.questionNum).padStart(2, '0')}
                   </span>
-                ))}
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                    {MATERIAL_TYPE_LABELS[currentQuestion.materialType]}
+                  </span>
+                  {currentQuestion.calcTypes.map((code) => (
+                    <span
+                      key={code}
+                      className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+                    >
+                      #{CALC_TYPE_LABELS[code]}
+                    </span>
+                  ))}
+                </div>
+
+                {hasHighlights && (
+                  <button
+                    type="button"
+                    onClick={handleClearHighlights}
+                    className="relative z-30 inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                  >
+                    <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
+                    하이라이트 지우기
+                  </button>
+                )}
               </div>
 
-              {hasHighlights && (
-                <button
-                  type="button"
-                  onClick={handleClearHighlights}
-                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                >
-                  <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
-                  하이라이트 지우기
-                </button>
+              <p className="text-base leading-relaxed font-semibold text-slate-900 break-keep">
+                {currentQuestion.prompt}
+              </p>
+
+              {/* 현재 모드·입력 설정에 맞춘 인터랙션 안내 */}
+              <p className="mt-2 text-xs text-slate-500">
+                {currentSession.mode === 'review'
+                  ? '복습 팁: 표나 그래프에서 수치 2개를 차례로 탭하면 우측 어림산 검증기에서 정확한 증감률(%)과 비중을 비교합니다.'
+                  : inkSettings.inputMode === 'draw'
+                    ? '직접 필기 모드: 마우스나 손가락으로 지문·통계표 위에 바로 밑줄과 동그라미를 그릴 수 있습니다.'
+                    : '펜 자동 모드: 애플펜슬/S펜을 대면 바로 필기되며, 손가락(터치)으로는 행·열 하이라이트와 수치 복사가 동작합니다.'}
+              </p>
+            </article>
+
+            {/* 보고서 / <보기> 블록 (XSS 방지를 위해 순수 텍스트 노드로 렌더링) */}
+            {currentQuestion.reportBlocks &&
+              currentQuestion.reportBlocks.length > 0 && (
+                <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                  {currentQuestion.reportTitle && (
+                    <h2 className="mb-2 text-sm font-bold text-slate-900">
+                      {currentQuestion.reportTitle}
+                    </h2>
+                  )}
+                  <ul className="space-y-1.5 text-sm leading-relaxed text-slate-800">
+                    {currentQuestion.reportBlocks.map((block, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        {block.label && (
+                          <span className="shrink-0 font-bold text-indigo-700">
+                            {block.label}
+                          </span>
+                        )}
+                        <span className="break-keep">{block.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
               )}
-            </div>
 
-            <p className="text-base leading-relaxed font-semibold text-slate-900 break-keep">
-              {currentQuestion.prompt}
-            </p>
-
-            {/* 현재 모드에 맞춘 인터랙션 안내 */}
-            <p className="mt-2 text-xs text-slate-500">
-              {currentSession.mode === 'practice'
-                ? '팁: 표의 행·열 제목을 탭하면 강조 표시되고, 수치를 탭하면 우측 어림산 스크래치패드로 복사됩니다.'
-                : '복습 팁: 표나 그래프에서 수치 2개를 차례로 탭하면 우측 어림산 검증기에서 정확한 증감률(%)과 비중을 비교합니다.'}
-            </p>
-          </article>
-
-          {/* 보고서 / <보기> 블록 (XSS 방지를 위해 순수 텍스트 노드로 렌더링) */}
-          {currentQuestion.reportBlocks &&
-            currentQuestion.reportBlocks.length > 0 && (
-              <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-                {currentQuestion.reportTitle && (
-                  <h2 className="mb-2 text-sm font-bold text-slate-900">
-                    {currentQuestion.reportTitle}
-                  </h2>
-                )}
-                <ul className="space-y-1.5 text-sm leading-relaxed text-slate-800">
-                  {currentQuestion.reportBlocks.map((block, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      {block.label && (
-                        <span className="shrink-0 font-bold text-indigo-700">
-                          {block.label}
-                        </span>
-                      )}
-                      <span className="break-keep">{block.text}</span>
-                    </li>
-                  ))}
-                </ul>
-              </article>
+            {/* 통계표 렌더링 */}
+            {currentQuestion.tableData && (
+              <StatisticalTable
+                tableData={currentQuestion.tableData}
+                mode={currentSession.mode}
+                highlightedRows={currentSession.highlightedRows}
+                highlightedCols={currentSession.highlightedCols}
+                comparePair={currentSession.comparePair}
+                onToggleRow={handleToggleRow}
+                onToggleCol={handleToggleCol}
+                onSelectValue={handleSelectValue}
+              />
             )}
 
-          {/* 통계표 렌더링 */}
-          {currentQuestion.tableData && (
-            <StatisticalTable
-              tableData={currentQuestion.tableData}
-              mode={currentSession.mode}
-              highlightedRows={currentSession.highlightedRows}
-              highlightedCols={currentSession.highlightedCols}
-              comparePair={currentSession.comparePair}
-              onToggleRow={handleToggleRow}
-              onToggleCol={handleToggleCol}
-              onSelectValue={handleSelectValue}
-            />
-          )}
-
-          {/* 그래프 렌더링 */}
-          {currentQuestion.chartData && (
-            <ChartViewer
-              chartData={currentQuestion.chartData}
-              mode={currentSession.mode}
-              comparePair={currentSession.comparePair}
-              onSelectValue={handleSelectValue}
-            />
-          )}
+            {/* 그래프 렌더링 */}
+            {currentQuestion.chartData && (
+              <ChartViewer
+                chartData={currentQuestion.chartData}
+                mode={currentSession.mode}
+                comparePair={currentSession.comparePair}
+                onSelectValue={handleSelectValue}
+              />
+            )}
+          </div>
         </section>
 
-        {/* 우측 패널 (42%): 선지 ①~⑤ + 어림산 스크래치패드 / 복습 검증기 */}
+        {/* 우측 패널 (42%): 선지 ①~⑤ + 자유 필기 계산 패드 / 복습 검증기 */}
         <aside
           aria-label="선지 및 계산 도구 영역"
           className="flex flex-col gap-3 md:w-[42%] md:overflow-y-auto md:pl-1"
@@ -566,6 +747,12 @@ export default function App() {
             scratchpadNote={currentSession.scratchpadNote}
             comparePair={currentSession.comparePair}
             answer={revealedAnswer}
+            inkSettings={inkSettings}
+            passageStrokeCount={currentCanvas.passageStrokes.length}
+            scratchpadStrokes={currentCanvas.scratchpadStrokes}
+            onAddScratchpadStroke={handleAddScratchpadStroke}
+            onEraseScratchpadStrokes={handleEraseScratchpadStrokes}
+            onUndoScratchpadStroke={handleUndoScratchpadStroke}
             onChangeNote={(note) =>
               updateCurrentSession((prev) => ({
                 ...prev,
@@ -574,13 +761,7 @@ export default function App() {
             }
             onInsertValueToNote={handleInsertValueToNote}
             onRemoveCopiedValue={handleRemoveCopiedValue}
-            onClearScratchpad={() =>
-              updateCurrentSession((prev) => ({
-                ...prev,
-                copiedValues: [],
-                scratchpadNote: '',
-              }))
-            }
+            onClearScratchpad={handleClearScratchpadAll}
             onSwapCompare={() =>
               updateCurrentSession((prev) => ({
                 ...prev,

@@ -111,6 +111,43 @@ export interface ExtractedValue {
   numeric: number;
 }
 
+/** 정규화(0.0~1.0) 비율 좌표 기반 단일 필기 포인트 */
+export interface NormalizedPoint {
+  x: number;
+  y: number;
+  /** 필압 (0.0 ~ 1.0) */
+  p: number;
+}
+
+export type InkToolType = 'pen' | 'highlighter' | 'eraser';
+
+/** 화면 회전·기기 변경에도 좌표가 유지되는 정규화 필기 스트로크 */
+export interface InkStroke {
+  id: string;
+  tool: 'pen' | 'highlighter';
+  color: string;
+  /** 기준 캔버스 폭(1000px) 대비 스트로크 두께 */
+  baseSize: number;
+  opacity: number;
+  simulatePressure: boolean;
+  points: NormalizedPoint[];
+}
+
+/** 필기 툴바 상태 */
+export interface InkSettings {
+  tool: InkToolType;
+  color: string;
+  size: number;
+  /** auto: 펜=즉시 필기, 손가락=스크롤/셀 선택(팜 리젝션) / draw: 마우스·터치도 필기 */
+  inputMode: 'auto' | 'draw';
+}
+
+/** DB 수직 분할(solve_canvases)과 동일한 구조의 문항별 필기 저장소 */
+export interface QuestionCanvasState {
+  passageStrokes: InkStroke[];
+  scratchpadStrokes: InkStroke[];
+}
+
 /** 문항별 사용자 풀이 세션 상태 (문항 이동 시 상태 보존) */
 export interface QuestionSessionState {
   mode: 'practice' | 'review';
