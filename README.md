@@ -99,6 +99,7 @@ psat-study-platform/
 ├── deploy/                          # 공유 EC2 Nginx 가상 호스트 라우팅 예시
 │   └── nginx-psat.conf.example
 ├── .github/workflows/
+│   ├── deploy-frontend.yml          # 프론트엔드 빌드 -> AWS S3 자동 배포 (CloudFront HTTPS 연동)
 │   ├── backend-ghcr.yml             # 7GB RAM 러너 원격 테스트·빌드 -> GHCR 이미지 푸시
 │   └── supabase-keepalive.yml       # Supabase 무료 프로젝트 24시간 Keep-Alive
 └── docs/                            # 아키텍처 및 상세 설계 문서
