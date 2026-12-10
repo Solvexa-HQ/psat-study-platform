@@ -1,0 +1,45 @@
+server:
+  port: ${PORT:8080}
+  # 1GB RAM AWS 프리티어 EC2 경량화 설정 (기본 200스레드 -> 20스레드 축소로 ~50MB 절감)
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:20}
+      min-spare: 4
+    max-connections: 100
+    accept-count: 30
+  compression:
+    enabled: true
+    mime-types: application/json,text/plain
+
+spring:
+  application:
+    name: psat-study-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/postgres}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      # Supabase 무료 플랜 커넥션 제한 및 메모리 절약
+      maximum-pool-size: ${DB_POOL_MAX:5}
+      minimum-idle: 2
+      connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 600000
+  jackson:
+    default-property-inclusion: non_null
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+psat:
+  cors:
+    # 쉼표로 구분된 허용 프론트엔드 오리진 목록 (운영 환경에서는 실제 CloudFront/도메인 주입)
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  demo-user-id: ${DEMO_USER_ID:00000000-0000-0000-0000-000000000001}

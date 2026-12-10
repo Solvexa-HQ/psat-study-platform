@@ -162,6 +162,10 @@ export interface QuestionSessionState {
   /** 복습 모드 어림산 검증기용 비교 대상 A/B */
   comparePair: [ExtractedValue | null, ExtractedValue | null];
   submittedAtSec: number | null;
+  /** 서버 채점 시 반환된 정답·해설 (미연동 시 로컬 폴백) */
+  gradedAnswer?: QuestionAnswer | null;
+  /** 서버 저장 로그 ID (Spring Boot 채점 연동 시 채워짐) */
+  serverLogId?: string | null;
 }
 
 export const CALC_TYPE_LABELS: Record<CalcTypeCode, string> = {

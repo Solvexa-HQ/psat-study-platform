@@ -11,6 +11,11 @@ import {
   Play,
   RotateCcw,
 } from 'lucide-react';
+import {
+  fetchQuestionsWithFallback,
+  submitAttemptWithFallback,
+  type ApiSource,
+} from './api/psatApi';
 import { ChartViewer } from './components/ChartViewer';
 import { ChoicePanel } from './components/ChoicePanel';
 import { InkCanvasLayer } from './components/InkCanvasLayer';
@@ -24,6 +29,7 @@ import {
   type ExtractedValue,
   type InkSettings,
   type InkStroke,
+  type Question,
   type QuestionCanvasState,
   type QuestionSessionState,
 } from './types/psat';
@@ -73,6 +79,10 @@ function formatTimer(totalSec: number): string {
 }
 
 export default function App() {
+  const [questions, setQuestions] = useState<Question[]>(SEED_QUESTIONS);
+  const [apiSource, setApiSource] = useState<ApiSource>('local');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [sessions, setSessions] = useState<Record<number, QuestionSessionState>>(
     () => loadJsonStorage(SESSION_STORAGE_KEY, {}),
@@ -93,7 +103,20 @@ export default function App() {
   // 좌측 지문·표 스크롤 내부 컨텐츠 래퍼 (Canvas를 뷰포트가 아닌 문서에 고정)
   const passageHostRef = useRef<HTMLDivElement | null>(null);
 
-  const currentQuestion = SEED_QUESTIONS[currentIdx];
+  // 초기 마운트 시 Spring Boot 백엔드 연동 시도 (미설정·오프라인 시 로컬 6문항 즉시 유지)
+  useEffect(() => {
+    let active = true;
+    fetchQuestionsWithFallback().then((res) => {
+      if (!active) return;
+      setQuestions(res.questions);
+      setApiSource(res.source);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const currentQuestion = questions[currentIdx] ?? questions[0];
   const currentSession = useMemo(
     () => sessions[currentQuestion.id] ?? createInitialSession(),
     [sessions, currentQuestion.id],
@@ -171,22 +194,26 @@ export default function App() {
   const progressSummary = useMemo(() => {
     let graded = 0;
     let correct = 0;
-    SEED_QUESTIONS.forEach((q) => {
+    questions.forEach((q) => {
       const s = sessions[q.id];
       if (s?.mode === 'review') {
         graded += 1;
-        if (s.selectedChoice === QUESTION_ANSWERS[q.id]?.correctChoice) {
+        const expected =
+          s.gradedAnswer?.correctChoice ??
+          QUESTION_ANSWERS[q.id]?.correctChoice;
+        if (expected && s.selectedChoice === expected) {
           correct += 1;
         }
       }
     });
-    return { graded, correct, total: SEED_QUESTIONS.length };
-  }, [sessions]);
+    return { graded, correct, total: questions.length };
+  }, [questions, sessions]);
 
   const handleMoveQuestion = (nextIdx: number) => {
-    if (nextIdx < 0 || nextIdx >= SEED_QUESTIONS.length) return;
+    if (nextIdx < 0 || nextIdx >= questions.length) return;
     setCurrentIdx(nextIdx);
     setIsTimerPaused(false);
+    setStatusNotice(null);
   };
 
   const handleToggleRow = (rowIndex: number) => {
@@ -385,18 +412,41 @@ export default function App() {
     }));
   };
 
-  const handleSubmitGrade = () => {
+  const handleSubmitGrade = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setIsTimerPaused(true);
+    setStatusNotice(null);
+
+    const result = await submitAttemptWithFallback({
+      questionId: currentQuestion.id,
+      selectedChoice: currentSession.selectedChoice,
+      timeSpentSec: currentSession.elapsedSec,
+      choiceEvents: currentSession.choiceEvents,
+      passageStrokes: currentCanvas.passageStrokes,
+      scratchpadStrokes: currentCanvas.scratchpadStrokes,
+      scratchpadNote: currentSession.scratchpadNote,
+    });
+
+    setApiSource(result.source);
+    if (result.notice) {
+      setStatusNotice(result.notice);
+    }
     setIsTimerPaused(false);
     setShowInkOverlay(true);
     updateCurrentSession((prev) => ({
       ...prev,
       mode: 'review',
       submittedAtSec: prev.elapsedSec,
+      gradedAnswer: result.answer,
+      serverLogId: result.logId,
     }));
+    setIsSubmitting(false);
   };
 
   const handleResetQuestion = () => {
     setIsTimerPaused(false);
+    setStatusNotice(null);
     updateCurrentSession(() => createInitialSession());
     updateCurrentCanvas(() => createInitialCanvas());
   };
@@ -408,7 +458,9 @@ export default function App() {
   // 채점 후 복습 모드 진입 시에만 정답·해설 조회 (실전 모드에서는 null 유지)
   const revealedAnswer =
     currentSession.mode === 'review'
-      ? (QUESTION_ANSWERS[currentQuestion.id] ?? null)
+      ? (currentSession.gradedAnswer ??
+        QUESTION_ANSWERS[currentQuestion.id] ??
+        null)
       : null;
 
   return (
@@ -428,8 +480,16 @@ export default function App() {
                     Solvexa PSAT
                   </h1>
                   <p className="text-[11px] leading-tight text-slate-500">
-                    자료해석 실전 워크스페이스 · {progressSummary.correct}/
-                    {progressSummary.total} 정답
+                    {progressSummary.correct}/{progressSummary.total} 정답 ·{' '}
+                    <span
+                      className={
+                        apiSource === 'server'
+                          ? 'font-semibold text-emerald-600'
+                          : 'text-slate-500'
+                      }
+                    >
+                      {apiSource === 'server' ? 'API 서버 연동' : '로컬 모드'}
+                    </span>
                   </p>
                 </div>
               </div>
@@ -454,13 +514,15 @@ export default function App() {
                   onChange={(e) => handleMoveQuestion(Number(e.target.value))}
                   className="touch-target rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 sm:text-sm"
                 >
-                  {SEED_QUESTIONS.map((q, idx) => {
+                  {questions.map((q, idx) => {
                     const s = sessions[q.id];
                     let statusMark = '';
                     if (s?.mode === 'review') {
+                      const expected =
+                        s.gradedAnswer?.correctChoice ??
+                        QUESTION_ANSWERS[q.id]?.correctChoice;
                       statusMark =
-                        s.selectedChoice ===
-                        QUESTION_ANSWERS[q.id]?.correctChoice
+                        expected && s.selectedChoice === expected
                           ? ' [정답]'
                           : ' [오답]';
                     }
@@ -477,7 +539,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleMoveQuestion(currentIdx + 1)}
-                  disabled={currentIdx === SEED_QUESTIONS.length - 1}
+                  disabled={currentIdx === questions.length - 1}
                   aria-label="다음 문항"
                   className="touch-target inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                 >
@@ -554,26 +616,25 @@ export default function App() {
               {currentSession.mode === 'practice' ? (
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={handleSubmitGrade}
-                  className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
+                  className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
                 >
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  채점 및 복습
+                  {isSubmitting ? '채점 중...' : '채점 및 복습'}
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() =>
                     handleMoveQuestion(
-                      currentIdx < SEED_QUESTIONS.length - 1
-                        ? currentIdx + 1
-                        : 0,
+                      currentIdx < questions.length - 1 ? currentIdx + 1 : 0,
                     )
                   }
                   className="touch-target inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:text-sm"
                 >
                   <BookOpenCheck className="h-4 w-4" aria-hidden="true" />
-                  {currentIdx < SEED_QUESTIONS.length - 1
+                  {currentIdx < questions.length - 1
                     ? '다음 문항 풀기'
                     : '1번 문항으로'}
                 </button>
@@ -593,6 +654,15 @@ export default function App() {
           onUndoPassage={handleUndoPassageStroke}
           onClearPassage={handleClearPassageStrokes}
         />
+
+        {statusNotice && (
+          <div
+            role="status"
+            className="safe-x border-b border-amber-200 bg-amber-50 py-1.5 text-center text-xs font-medium text-amber-900"
+          >
+            {statusNotice}
+          </div>
+        )}
       </div>
 
       {/* 메인 태블릿 가로 2단 분할 워크스페이스 (좌측 자료 58% / 우측 선지·계산패드 42%) */}

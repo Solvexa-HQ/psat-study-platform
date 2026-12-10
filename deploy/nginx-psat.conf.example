@@ -1,0 +1,30 @@
+# 공유 AWS EC2 Nginx 가상 호스트 설정 예시
+# 기존 cloud-ide-backend Nginx 컨테이너(solvexa-proxy-net)에 추가하여 월 0원 멀티 프로젝트 라우팅
+
+server {
+    listen 80;
+    server_name <PSAT_DOMAIN>.duckdns.org;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name <PSAT_DOMAIN>.duckdns.org;
+
+    ssl_certificate     /etc/letsencrypt/live/<PSAT_DOMAIN>.duckdns.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/<PSAT_DOMAIN>.duckdns.org/privkey.pem;
+
+    # 대용량 필기 JSON 페이로드 상한 제한 (1MB)
+    client_max_body_size 1m;
+
+    location / {
+        proxy_pass http://psat-backend:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 15s;
+    }
+}

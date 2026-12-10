@@ -62,13 +62,15 @@ flowchart TD
 
 ## 3. 레포지토리 구조 및 설계 문서 (`docs/`)
 
-현재 **Phase 2 저지연 펜 필기 및 복습 필기 복원 구현 완료(`v0.3`)** 단계이며, 로컬에서 즉시 실행해 태블릿 2단 분할 워크스페이스, Apple Pencil/S Pen 팜 리젝션 필기, 6개 대표 기출 문항 및 어림산 검증기를 체험할 수 있습니다.
+현재 **Phase 3 경량 Spring Boot 3 백엔드 · Supabase 정규화 DDL · GHCR 원격 빌드 파이프라인 구현 완료(`v0.4`)** 단계입니다.
 
 ```text
 psat-study-platform/
 ├── frontend/                        # React (TypeScript) + Vite + Tailwind CSS v4 (PWA)
+│   ├── .env.example                 # VITE_API_BASE_URL 템플릿 (미설정 시 로컬 폴백)
 │   ├── public/manifest.webmanifest
 │   └── src/
+│       ├── api/psatApi.ts           # Spring Boot API 클라이언트 + 6초 타임아웃/오프라인 폴백
 │       ├── types/psat.ts            # JSONB 통계표 · 그래프 · 정규화 필기 스트로크 · 행동 로그 타입
 │       ├── data/seedQuestions.ts    # 대표 기출 6문항 시드 + 분리된 정답·해설(QUESTION_ANSWERS)
 │       ├── utils/inkRenderer.ts     # perfect-freehand 베지어 렌더링 · 형광펜 multiply · 지우개 히트테스트
@@ -80,15 +82,39 @@ psat-study-platform/
 │       │   ├── ChoicePanel.tsx      # 선지 ①~⑤ 선택 · O/X/? 소거법 토글
 │       │   └── ScratchpadPanel.tsx  # 실전 자유 필기 계산 패드 · 복습 어림산 검증기 & 필기 복원
 │       └── App.tsx                  # 태블릿 가로 58:42 2단 분할 · 2분 30초 경고 타이머 · 수직 분할 저장
+├── backend/                         # 경량 Spring Boot 3.4 (Java 17 · Spring JDBC · 1GB EC2 튜닝)
+│   ├── Dockerfile                   # 멀티스테이지(Gradle 테스트/빌드 -> non-root JRE Alpine)
+│   ├── docker-compose.ec2.yml       # 공유 EC2 Pull 전용 배포 (mem_limit 320m · solvexa-proxy-net)
+│   ├── .env.example                 # DB_URL / ALLOWED_ORIGINS 환경변수 템플릿
+│   └── src/main/java/com/solvexa/psat/
+│       ├── config/CorsConfig.java
+│       ├── controller/              # REST API (/api/questions, /api/attempts, /api/analytics/weakness)
+│       ├── service/PsatService.java # 서버 측 채점 · 512KB 필기 가드 · 약점 진단 집계
+│       └── repository/PsatRepository.java # PostgreSQL JSONB 네이티브 쿼리 & 수직 분할 저장
+├── supabase/                        # PostgreSQL (Supabase Project #2) 스키마 & 시드
+│   ├── schema.sql                   # 1NF~3NF 정규화 DDL · question_answers RLS 차단 · solve_canvases 분리
+│   └── seed_questions.sql           # 대표 기출 6문항 및 계산 유형 태그 Idempotent Upsert
+├── deploy/                          # 공유 EC2 Nginx 가상 호스트 라우팅 예시
+│   └── nginx-psat.conf.example
+├── .github/workflows/
+│   ├── backend-ghcr.yml             # 7GB RAM 러너 원격 테스트·빌드 -> GHCR 이미지 푸시
+│   └── supabase-keepalive.yml       # Supabase 무료 프로젝트 24시간 Keep-Alive
 └── docs/                            # 아키텍처 및 상세 설계 문서
 ```
 
 ### 로컬 실행 방법 (Quick Start)
 
 ```bash
+# 1) 프론트엔드 (백엔드 미실행 시에도 로컬 6문항 + 오프라인 채점으로 즉시 동작)
 cd frontend
 npm install
 npm run dev
+
+# 2) 백엔드 (Supabase Project #2에 supabase/schema.sql + seed_questions.sql 적용 후)
+cd backend
+cp .env.example .env   # DB_URL, DB_USERNAME, DB_PASSWORD 입력
+docker build -t psat-backend .
+docker run --env-file .env -p 8080:8080 psat-backend
 ```
 
 | 문서 링크 | 수록 내용 상세 |
@@ -105,5 +131,5 @@ npm run dev
 - **Phase 0 (완료 · `v0.1`)**: 기획 검토, 태블릿 UX·정규화 DB·경량 Spring Boot EC2 인프라 아키텍처 문서화
 - **Phase 1 (완료 · `v0.2`)**: 대표 6문항(통계표형 3 · 보고서+표 결합형 2 · 그래프형 1) JSONB 시드 구축, 태블릿 58:42 2단 분할 UI(행/열 하이라이트 + 선지 O/X/? 소거 + 2분 30초 경고 타이머 + 복습 어림산 검증기) 구현
 - **Phase 2 (완료 · `v0.3`)**: `PointerEvent` (`pointerType === 'pen'` vs `'touch'`) 팜 리젝션, `getCoalescedEvents()` + `perfect-freehand` 저지연 HTML5 Canvas 지문·표 오버레이, 우측 자유 필기 계산 패드 및 복습 모드 필기 복원 구현
-- **Phase 3 (예정)**: 경량 Spring Boot 3 백엔드 + Supabase Project #2 연동 + GitHub Actions/GHCR → 공유 EC2 자동 배포
+- **Phase 3 (완료 · `v0.4`)**: Supabase Project #2 정규화 DDL/시드(`supabase/`), 1GB EC2 경량 Spring Boot 3 REST API(`backend/` · Spring JDBC · `UseSerialGC`), 프론트엔드 API 연동+절전 폴백, GitHub Actions/GHCR 원격 빌드 및 공유 EC2 Nginx 라우팅 파이프라인 구축
 - **Phase 4 (예정)**: 카카오 OAuth 2.0 로그인 + 행동 로그 기반 약점 진단 Recharts 대시보드 + 에빙하우스 오답 복습 큐 완성
